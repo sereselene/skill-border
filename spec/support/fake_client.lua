@@ -60,10 +60,105 @@ function FakeClient.InstallEvents()
     return handlers
 end
 
+---@class FakeCanvas
+---@field staticID integer
+---@field categoryID integer
+---@field dynamicID integer
+---@field outlines table[] each outline since the last clear, as its AddOutline arguments
+---@field draws integer how many times it was cleared to draw again
+---@field size integer[]|nil
+---@field destroyed boolean
+
+---@class FakeSkillsTab
+---@field loaded boolean whether interface 1466 is loaded
+---@field grid table the tile grid, with its place, size, scroll, visibility and screen position
+---@field tiles table<integer, table> each tile by dynamic id, three to a row
+---@field canvases FakeCanvas[] every canvas created, oldest first
+
+local CANVAS_METHODS = {
+    SetPos = function() end,
+    SetSize = function(canvas, width, height)
+        canvas.size = { width, height }
+    end,
+    Clear = function(canvas)
+        canvas.outlines = {}
+        canvas.draws = canvas.draws + 1
+    end,
+    AddOutline = function(canvas, ...)
+        table.insert(canvas.outlines, { ... })
+    end,
+    MoveToFront = function() end,
+    Destroy = function(canvas)
+        canvas.destroyed = true
+    end,
+}
+
+---@return FakeSkillsTab tab change its fields to change what the client reports
+function FakeClient.InstallSkillsTab()
+    local tabParent = {}
+    local tab = { loaded = true, tiles = {}, canvases = {} }
+    tab.grid = {
+        x = 5,
+        y = 30,
+        width = 180,
+        height = 270,
+        scrollX = 0,
+        scrollY = 0,
+        visibleGlobal = true,
+        xyGlobal = { x = 105, y = 130 },
+    }
+    for tileId = 0, 28 do
+        tab.tiles[tileId] = {
+            width = 60,
+            height = 27,
+            xyGlobal = { x = 105 + tileId % 3 * 60, y = 130 + tileId // 3 * 27 },
+        }
+    end
+    local componentByStaticId = { [1] = tabParent, [7] = tab.grid }
+    local childrenByIds = { [1] = { [1] = tab.canvases }, [7] = { [0] = tab.tiles } }
+    _G.ui = {
+        Canvas = "Canvas",
+        Interfaces = {
+            GetInterface = function(_, interfaceId)
+                return tab.loaded and interfaceId == 1466 and {} or nil
+            end,
+            GetComponent = function(_, interfaceId, staticId, categoryId, dynamicId)
+                if not tab.loaded or interfaceId ~= 1466 then
+                    return nil
+                end
+                if categoryId == nil then
+                    return componentByStaticId[staticId]
+                end
+                local children = (childrenByIds[staticId] or {})[categoryId] or {}
+                local component = children[dynamicId]
+                return component and not component.destroyed and component or nil
+            end,
+        },
+    }
+    _G.prettyui = {
+        NewComponent = function(componentType, parent)
+            assert(componentType == "Canvas" and parent == tabParent)
+            local canvas = setmetatable({
+                staticID = 1,
+                categoryID = 1,
+                dynamicID = #tab.canvases + 1,
+                outlines = {},
+                draws = 0,
+                destroyed = false,
+            }, { __index = CANVAS_METHODS })
+            tab.canvases[canvas.dynamicID] = canvas
+            return canvas
+        end,
+    }
+    return tab
+end
+
 function FakeClient.RemoveAll()
     _G.Player = nil
     _G.PersistentDB = nil
     _G.Event = nil
+    _G.ui = nil
+    _G.prettyui = nil
 end
 
 return FakeClient

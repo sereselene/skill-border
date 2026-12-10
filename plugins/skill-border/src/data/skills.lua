@@ -1,46 +1,47 @@
 --[[
-The 29 skills by the id Player calls and SkillTransmit use, with their names and categories.
+The 29 skills by the id Player calls and SkillTransmit use, with their names, Skills tab tiles and categories.
 ]]
 
 ---@alias CategoryId "combat"|"gathering"|"artisan"|"support"|"elite"
 
 ---@class Skill
 ---@field name string
+---@field tileId integer the skill's tile in the Skills tab
 ---@field category CategoryId
 
 local Skills = {}
 
 ---@type table<integer, Skill> by skill id
 Skills.BY_SKILL_ID = {
-    [0] = { name = "Attack", category = "combat" },
-    [1] = { name = "Defence", category = "combat" },
-    [2] = { name = "Strength", category = "combat" },
-    [3] = { name = "Constitution", category = "combat" },
-    [4] = { name = "Ranged", category = "combat" },
-    [5] = { name = "Prayer", category = "combat" },
-    [6] = { name = "Magic", category = "combat" },
-    [7] = { name = "Cooking", category = "artisan" },
-    [8] = { name = "Woodcutting", category = "gathering" },
-    [9] = { name = "Fletching", category = "artisan" },
-    [10] = { name = "Fishing", category = "gathering" },
-    [11] = { name = "Firemaking", category = "artisan" },
-    [12] = { name = "Crafting", category = "artisan" },
-    [13] = { name = "Smithing", category = "artisan" },
-    [14] = { name = "Mining", category = "gathering" },
-    [15] = { name = "Herblore", category = "artisan" },
-    [16] = { name = "Agility", category = "support" },
-    [17] = { name = "Thieving", category = "support" },
-    [18] = { name = "Slayer", category = "support" },
-    [19] = { name = "Farming", category = "gathering" },
-    [20] = { name = "Runecrafting", category = "artisan" },
-    [21] = { name = "Hunter", category = "gathering" },
-    [22] = { name = "Construction", category = "artisan" },
-    [23] = { name = "Summoning", category = "combat" },
-    [24] = { name = "Dungeoneering", category = "support" },
-    [25] = { name = "Divination", category = "gathering" },
-    [26] = { name = "Invention", category = "elite" },
-    [27] = { name = "Archaeology", category = "gathering" },
-    [28] = { name = "Necromancy", category = "combat" },
+    [0] = { name = "Attack", tileId = 0, category = "combat" },
+    [1] = { name = "Defence", tileId = 6, category = "combat" },
+    [2] = { name = "Strength", tileId = 3, category = "combat" },
+    [3] = { name = "Constitution", tileId = 1, category = "combat" },
+    [4] = { name = "Ranged", tileId = 9, category = "combat" },
+    [5] = { name = "Prayer", tileId = 12, category = "combat" },
+    [6] = { name = "Magic", tileId = 15, category = "combat" },
+    [7] = { name = "Cooking", tileId = 11, category = "artisan" },
+    [8] = { name = "Woodcutting", tileId = 17, category = "gathering" },
+    [9] = { name = "Fletching", tileId = 16, category = "artisan" },
+    [10] = { name = "Fishing", tileId = 8, category = "gathering" },
+    [11] = { name = "Firemaking", tileId = 14, category = "artisan" },
+    [12] = { name = "Crafting", tileId = 13, category = "artisan" },
+    [13] = { name = "Smithing", tileId = 5, category = "artisan" },
+    [14] = { name = "Mining", tileId = 2, category = "gathering" },
+    [15] = { name = "Herblore", tileId = 7, category = "artisan" },
+    [16] = { name = "Agility", tileId = 4, category = "support" },
+    [17] = { name = "Thieving", tileId = 10, category = "support" },
+    [18] = { name = "Slayer", tileId = 19, category = "support" },
+    [19] = { name = "Farming", tileId = 20, category = "gathering" },
+    [20] = { name = "Runecrafting", tileId = 18, category = "artisan" },
+    [21] = { name = "Hunter", tileId = 22, category = "gathering" },
+    [22] = { name = "Construction", tileId = 21, category = "artisan" },
+    [23] = { name = "Summoning", tileId = 23, category = "combat" },
+    [24] = { name = "Dungeoneering", tileId = 24, category = "support" },
+    [25] = { name = "Divination", tileId = 25, category = "gathering" },
+    [26] = { name = "Invention", tileId = 26, category = "elite" },
+    [27] = { name = "Archaeology", tileId = 27, category = "gathering" },
+    [28] = { name = "Necromancy", tileId = 28, category = "combat" },
 }
 
 return Skills

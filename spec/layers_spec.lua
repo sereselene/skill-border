@@ -1,5 +1,5 @@
-local LAYER_BY_FOLDER = { data = 1, core = 2 }
-local APP_LAYER = 3
+local LAYER_BY_FOLDER = { data = 1, core = 2, ui = 3 }
+local APP_LAYER = 4
 
 local MODULES = {
     "src/app",
@@ -12,10 +12,11 @@ local MODULES = {
     "src/data/skills",
     "src/data/styles",
     "src/data/xp_table",
+    "src/ui/border_layer",
 }
 
 ---@param modulePath string
----@return integer layer data is lowest, then core, then app
+---@return integer layer data is lowest, then core, then ui, then app
 local function layerOf(modulePath)
     return LAYER_BY_FOLDER[modulePath:match("^src/(%a+)/")] or APP_LAYER
 end

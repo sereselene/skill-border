@@ -60,6 +60,25 @@ describe("app", function()
         assert.is_nil(App.Milestone(0))
     end)
 
+    it(
+        "draws a border on the tick after SkillTransmit reaches 99, and removes it on shutdown",
+        function()
+            local tab = FakeClient.InstallSkillsTab()
+            App.Setup()
+            handlers.SkillTransmit({ skill = 8, newXP = 13034431 })
+            handlers.Logic()
+            local woodcutting = nil
+            for _, outline in ipairs(tab.canvases[1].outlines) do
+                if outline[1] == 120 and outline[2] == 135 then
+                    woodcutting = outline
+                end
+            end
+            assert.are.same({ 120, 135, 60, 27, 1, 0xa7b0baff }, woodcutting)
+            App.Shutdown()
+            assert.is_true(tab.canvases[1].destroyed)
+        end
+    )
+
     it("unsubscribes and forgets every milestone on shutdown", function()
         App.Setup()
         App.Shutdown()

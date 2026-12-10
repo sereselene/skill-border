@@ -1,7 +1,8 @@
 --[[
-Wires Skill Border together: loads the settings and keeps each skill's milestone up to date.
+Wires Skill Border together: loads the settings, tracks each skill's milestone and draws the borders.
 ]]
 
+local BorderLayer = require("src/ui/border_layer")
 local Milestones = require("src/core/milestones")
 local SavedSettings = require("src/core/saved_settings")
 local SkillXp = require("src/core/skill_xp")
@@ -27,8 +28,13 @@ end
 ---@param experience integer|nil
 local function remember(skillId, experience)
     local skill = Skills.BY_SKILL_ID[skillId]
-    if skill ~= nil and experience ~= nil then
-        state.milestoneBySkillId[skillId] = Milestones.Reached(skill, experience)
+    if skill == nil or experience == nil then
+        return
+    end
+    local milestone = Milestones.Reached(skill, experience)
+    if milestone ~= state.milestoneBySkillId[skillId] then
+        state.milestoneBySkillId[skillId] = milestone
+        BorderLayer.MarkChanged()
     end
 end
 
@@ -36,11 +42,13 @@ local function onLogic()
     local available = SkillXp.PlayerAvailable()
     if available and not state.playerAvailable then
         state.milestoneBySkillId = {}
+        BorderLayer.MarkChanged()
         for skillId in pairs(Skills.BY_SKILL_ID) do
             remember(skillId, SkillXp.Read(skillId))
         end
     end
     state.playerAvailable = available
+    BorderLayer.Update(state.milestoneBySkillId, state.settings)
 end
 
 ---@param event table a SkillTransmit event
@@ -69,6 +77,7 @@ function App.Shutdown()
             Event[eventName].Unsubscribe(SUBSCRIPTION_NAME)
         end)
     end
+    BorderLayer.Remove()
     resetState()
 end
 
