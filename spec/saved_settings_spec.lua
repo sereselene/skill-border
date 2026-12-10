@@ -1,0 +1,92 @@
+local FakeClient = require("spec/support/fake_client")
+local SavedSettings = require("src/core/saved_settings")
+
+describe("saved settings", function()
+    after_each(FakeClient.RemoveAll)
+
+    it("starts with Original, every milestone shown and the border on the tile edge", function()
+        FakeClient.InstallDatabase()
+        local settings = SavedSettings.Load()
+        assert.are.equal("solid", settings.style)
+        assert.is_true(settings.milestonesShown["200m"])
+        assert.are.equal(0, settings.borderInset)
+        assert.are.equal("style", settings.iconSet)
+    end)
+
+    it("keeps valid saved values, with 1 and 0 for switches", function()
+        FakeClient.InstallDatabase({
+            skill_border_milestone_colour_99 = { value = 0x123456 },
+            skill_border_milestone_shown_110 = { value = 0 },
+            skill_border_milestone_shown_120 = { value = 1 },
+            skill_border_border_inset = { value = 2.0 },
+            skill_border_icon_set = { value = "none" },
+        })
+        local settings = SavedSettings.Load()
+        assert.are.equal(0x123456, settings.milestoneColours["99"])
+        assert.is_false(settings.milestonesShown["110"])
+        assert.is_true(settings.milestonesShown["120"])
+        assert.are.equal("integer", math.type(settings.borderInset))
+        assert.are.equal(2, settings.borderInset)
+        assert.are.equal("none", settings.iconSet)
+    end)
+
+    it("puts back the default for each bad value on its own", function()
+        FakeClient.InstallDatabase({
+            skill_border_style = { value = "sparkly" },
+            skill_border_milestone_colour_99 = { value = 0x1000000 },
+            skill_border_milestone_colour_110 = { value = -1 },
+            skill_border_milestone_colour_120 = { value = 0xabcdef },
+            skill_border_milestone_shown_99 = { value = 2 },
+            skill_border_milestone_shown_110 = { value = "yes" },
+            skill_border_border_inset = { value = 0.5 },
+            skill_border_icon_set = "none",
+        })
+        local settings = SavedSettings.Load()
+        assert.are.equal("solid", settings.style)
+        assert.are.equal(0xa7b0ba, settings.milestoneColours["99"])
+        assert.are.equal(0xc27a3f, settings.milestoneColours["110"])
+        assert.are.equal(0xabcdef, settings.milestoneColours["120"])
+        assert.is_true(settings.milestonesShown["99"])
+        assert.is_true(settings.milestonesShown["110"])
+        assert.are.equal(0, settings.borderInset)
+        assert.are.equal("style", settings.iconSet)
+    end)
+
+    it("refuses an inset outside 0 to 2", function()
+        FakeClient.InstallDatabase({ skill_border_border_inset = { value = 3 } })
+        assert.are.equal(0, SavedSettings.Load().borderInset)
+    end)
+
+    it("starts from the defaults when the database fails", function()
+        assert.are.equal("solid", SavedSettings.Load().style)
+    end)
+
+    it("saves an accepted value under its own key, with switches as 1 or 0", function()
+        local held = FakeClient.InstallDatabase()
+        local settings = SavedSettings.Load()
+        assert.is_true(SavedSettings.Set(settings, "borderInset", 2))
+        assert.is_true(SavedSettings.Set(settings, "milestonesShown", false, "200m"))
+        assert.are.equal(2, settings.borderInset)
+        assert.is_false(settings.milestonesShown["200m"])
+        assert.are.same({
+            skill_border_border_inset = { value = 2 },
+            skill_border_milestone_shown_200m = { value = 0 },
+        }, held)
+    end)
+
+    it(
+        "refuses an unknown setting or entry, a missing entry or a bad value, and saves nothing",
+        function()
+            local held = FakeClient.InstallDatabase()
+            local settings = SavedSettings.Load()
+            assert.is_false(SavedSettings.Set(settings, "sparkle", true))
+            assert.is_false(SavedSettings.Set(settings, "style", "sparkly"))
+            assert.is_false(SavedSettings.Set(settings, "borderInset", 0, "99"))
+            assert.is_false(SavedSettings.Set(settings, "milestoneColours", 0x123456))
+            assert.is_false(SavedSettings.Set(settings, "milestoneColours", 0x123456, "300"))
+            assert.is_false(SavedSettings.Set(settings, "milestoneColours", 0x1000000, "99"))
+            assert.are.same({}, held)
+            assert.are.equal("table", type(settings.milestoneColours))
+        end
+    )
+end)

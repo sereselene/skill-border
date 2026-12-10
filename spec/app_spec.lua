@@ -1,0 +1,69 @@
+local App = require("src/app")
+local FakeClient = require("spec/support/fake_client")
+
+describe("app", function()
+    local player
+    local handlers
+
+    before_each(function()
+        player =
+            FakeClient.InstallPlayer({ [0] = 200000000, [14] = 13034431, [26] = 194927409 }, true)
+        FakeClient.InstallDatabase()
+        handlers = FakeClient.InstallEvents()
+    end)
+
+    after_each(function()
+        App.Shutdown()
+        FakeClient.RemoveAll()
+    end)
+
+    it("reads every skill's milestone on setup", function()
+        App.Setup()
+        assert.are.equal("200m", App.Milestone(0))
+        assert.are.equal("99", App.Milestone(14))
+        assert.are.equal("150", App.Milestone(26))
+        assert.is_nil(App.Milestone(8))
+    end)
+
+    it("updates a skill's milestone when SkillTransmit reports new XP", function()
+        App.Setup()
+        handlers.SkillTransmit({ skill = 8, newXP = 13034431 })
+        assert.are.equal("99", App.Milestone(8))
+    end)
+
+    it("ignores a SkillTransmit event it can't use", function()
+        App.Setup()
+        handlers.SkillTransmit({ skill = 99, newXP = 200000000 })
+        handlers.SkillTransmit({ skill = 0, newXP = -1 })
+        handlers.SkillTransmit(nil)
+        assert.are.equal("200m", App.Milestone(0))
+    end)
+
+    it("reads every skill once the player logs in, when loaded with no player", function()
+        player.available = false
+        App.Setup()
+        handlers.Logic()
+        assert.is_nil(App.Milestone(0))
+        player.available = true
+        handlers.Logic()
+        assert.are.equal("200m", App.Milestone(0))
+    end)
+
+    it("reads every skill again after logging out and back in", function()
+        App.Setup()
+        player.available = false
+        handlers.Logic()
+        player.experienceBySkillId = { [8] = 13034431 }
+        player.available = true
+        handlers.Logic()
+        assert.are.equal("99", App.Milestone(8))
+        assert.is_nil(App.Milestone(0))
+    end)
+
+    it("unsubscribes and forgets every milestone on shutdown", function()
+        App.Setup()
+        App.Shutdown()
+        assert.are.same({}, handlers)
+        assert.is_nil(App.Milestone(0))
+    end)
+end)

@@ -1,0 +1,115 @@
+--[[
+Loads and saves the settings in PersistentDB, using the default for any saved value that is missing or invalid.
+]]
+
+local Defaults = require("src/data/defaults")
+
+---@class Settings
+---@field style string
+---@field milestoneColours table<MilestoneId, integer> 0xRRGGBB
+---@field milestonesShown table<MilestoneId, boolean>
+---@field borderInset integer pixels
+---@field iconSet string
+
+local SavedSettings = {}
+
+local KEY_PREFIX = "skill_border_"
+local SWITCH_BY_SAVED_VALUE = { [true] = true, [false] = false, [1] = true, [0] = false }
+local SAVED_VALUE_BY_SWITCH = { [true] = 1, [false] = 0 }
+
+---@param value any
+---@param minimum integer
+---@param maximum integer
+---@return integer|nil whole the value when it's a whole number in range
+local function wholeBetween(value, minimum, maximum)
+    local whole = type(value) == "number" and math.tointeger(value)
+    if whole and whole >= minimum and whole <= maximum then
+        return whole
+    end
+    return nil
+end
+
+---@type table<SettingKind, fun(definition: SettingDefinition, value: any): any>
+local checkers = {
+    choice = function(definition, value)
+        return definition.choices[value] ~= nil and value or nil
+    end,
+    whole = function(definition, value)
+        return wholeBetween(value, definition.minimum, definition.maximum)
+    end,
+    colour = function(_, value)
+        return wholeBetween(value, 0, 0xFFFFFF)
+    end,
+    switch = function(_, value)
+        return SWITCH_BY_SAVED_VALUE[value]
+    end,
+}
+
+---@param definition SettingDefinition
+---@param entry string|nil
+---@return string key
+local function keyFor(definition, entry)
+    return KEY_PREFIX .. definition.key .. (entry and "_" .. entry or "")
+end
+
+---@param definition SettingDefinition
+---@param entry string|nil
+---@param default any
+---@return any value the saved value when it's valid, otherwise the default
+local function loadValue(definition, entry, default)
+    local read, record = pcall(function()
+        return PersistentDB:GetStructuredData(keyFor(definition, entry))
+    end)
+    if not read or type(record) ~= "table" then
+        return default
+    end
+    local checked = checkers[definition.kind](definition, record.value)
+    if checked == nil then
+        return default
+    end
+    return checked
+end
+
+---@return Settings settings every setting, each one valid
+function SavedSettings.Load()
+    local settings = {}
+    for name, definition in pairs(Defaults.SETTINGS) do
+        if type(definition.default) == "table" then
+            settings[name] = {}
+            for entry, default in pairs(definition.default) do
+                settings[name][entry] = loadValue(definition, entry, default)
+            end
+        else
+            settings[name] = loadValue(definition, nil, definition.default)
+        end
+    end
+    return settings
+end
+
+---@param settings Settings the loaded settings, updated when the value is accepted
+---@param name string the setting, such as "style"
+---@param value any
+---@param entry string|nil the entry, such as "99", for a setting with one value per entry
+---@return boolean accepted false when the setting or entry doesn't exist or the value isn't valid
+function SavedSettings.Set(settings, name, value, entry)
+    local definition = Defaults.SETTINGS[name]
+    if definition == nil or (type(definition.default) == "table") ~= (entry ~= nil) then
+        return false
+    end
+    local holder = entry and settings[name] or settings
+    local field = entry or name
+    local checked = checkers[definition.kind](definition, value)
+    if checked == nil or holder[field] == nil then
+        return false
+    end
+    holder[field] = checked
+    pcall(function()
+        PersistentDB:SetStructuredData(
+            keyFor(definition, entry),
+            { value = SAVED_VALUE_BY_SWITCH[checked] or checked }
+        )
+    end)
+    return true
+end
+
+return SavedSettings

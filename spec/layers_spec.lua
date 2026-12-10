@@ -1,0 +1,37 @@
+local LAYER_BY_FOLDER = { data = 1, core = 2 }
+local APP_LAYER = 3
+
+local MODULES = {
+    "src/app",
+    "src/core/colour",
+    "src/core/milestones",
+    "src/core/paint",
+    "src/core/saved_settings",
+    "src/core/skill_xp",
+    "src/data/defaults",
+    "src/data/skills",
+    "src/data/styles",
+    "src/data/xp_table",
+}
+
+---@param modulePath string
+---@return integer layer data is lowest, then core, then app
+local function layerOf(modulePath)
+    return LAYER_BY_FOLDER[modulePath:match("^src/(%a+)/")] or APP_LAYER
+end
+
+describe("layers", function()
+    it("only lets a module require its own layer or one below it", function()
+        for _, modulePath in ipairs(MODULES) do
+            local file = assert(io.open("plugins/skill-border/" .. modulePath .. ".lua"))
+            local source = file:read("a")
+            file:close()
+            for required in source:gmatch('require%("(src/[^"]+)"%)') do
+                assert.is_true(
+                    layerOf(required) <= layerOf(modulePath),
+                    modulePath .. " requires " .. required
+                )
+            end
+        end
+    end)
+end)

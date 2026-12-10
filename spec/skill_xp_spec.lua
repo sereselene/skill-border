@@ -1,0 +1,35 @@
+local FakeClient = require("spec/support/fake_client")
+local SkillXp = require("src/core/skill_xp")
+
+describe("skill xp", function()
+    after_each(FakeClient.RemoveAll)
+
+    it("reads whole XP with the plain skill id", function()
+        FakeClient.InstallPlayer({ [26] = 194927409 }, true)
+        assert.are.equal(194927409, SkillXp.Read(26))
+    end)
+
+    it("gives nothing for -1, a fraction, no value or a failing client", function()
+        FakeClient.InstallPlayer({ [0] = -1, [1] = 12.5, [2] = "100" }, true)
+        assert.is_nil(SkillXp.Read(0))
+        assert.is_nil(SkillXp.Read(1))
+        assert.is_nil(SkillXp.Read(2))
+        assert.is_nil(SkillXp.Read(3))
+        FakeClient.RemoveAll()
+        assert.is_nil(SkillXp.Read(0))
+    end)
+
+    it("says whether a player is logged in, and no when the client fails", function()
+        local player = FakeClient.InstallPlayer({}, false)
+        assert.is_false(SkillXp.PlayerAvailable())
+        player.available = true
+        assert.is_true(SkillXp.PlayerAvailable())
+        FakeClient.RemoveAll()
+        assert.is_false(SkillXp.PlayerAvailable())
+    end)
+
+    it("takes the skill and checked new XP from a SkillTransmit event", function()
+        assert.are.same({ 26, 500 }, { SkillXp.FromTransmit({ skill = 26, newXP = 500 }) })
+        assert.are.same({ 26 }, { SkillXp.FromTransmit({ skill = 26, newXP = -1 }) })
+    end)
+end)

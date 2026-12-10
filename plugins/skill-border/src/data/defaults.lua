@@ -1,0 +1,58 @@
+--[[
+Every setting: the key it's saved under, the values it accepts and its starting value.
+]]
+
+local Styles = require("src/data/styles")
+
+---@alias SettingKind "choice"|"whole"|"colour"|"switch"
+
+---@class SettingDefinition
+---@field key string saved as skill_border_ and the key, plus _ and the entry for each entry
+---@field kind SettingKind
+---@field choices table<string, any>|nil the values a choice accepts, as keys
+---@field minimum integer|nil the smallest whole number accepted
+---@field maximum integer|nil the largest whole number accepted
+---@field default any the starting value, or a table of one per entry, such as each milestone
+
+local Defaults = {}
+
+---@type table<string, SettingDefinition> by the setting's name in the settings
+Defaults.SETTINGS = {
+    style = {
+        key = "style",
+        kind = "choice",
+        choices = Styles.BY_ID,
+        default = "solid",
+    },
+    milestoneColours = {
+        key = "milestone_colour",
+        kind = "colour",
+        default = {
+            ["99"] = 0xa7b0ba,
+            ["110"] = 0xc27a3f,
+            ["120"] = 0xd4a93c,
+            ["150"] = 0x9b6bd6,
+            ["200m"] = 0x3c8de0,
+        },
+    },
+    milestonesShown = {
+        key = "milestone_shown",
+        kind = "switch",
+        default = { ["99"] = true, ["110"] = true, ["120"] = true, ["150"] = true, ["200m"] = true },
+    },
+    borderInset = {
+        key = "border_inset",
+        kind = "whole",
+        minimum = 0,
+        maximum = 2,
+        default = 0,
+    },
+    iconSet = {
+        key = "icon_set",
+        kind = "choice",
+        choices = { style = true, none = true },
+        default = "style",
+    },
+}
+
+return Defaults
