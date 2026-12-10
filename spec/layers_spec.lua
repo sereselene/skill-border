@@ -3,16 +3,19 @@ local APP_LAYER = 4
 
 local MODULES = {
     "src/app",
+    "src/core/choices",
     "src/core/colour",
     "src/core/milestones",
     "src/core/paint",
     "src/core/saved_settings",
     "src/core/skill_xp",
     "src/data/defaults",
+    "src/data/settings_options",
     "src/data/skills",
     "src/data/styles",
     "src/data/xp_table",
     "src/ui/border_layer",
+    "src/ui/settings_page",
 }
 
 ---@param modulePath string

@@ -153,6 +153,76 @@ function FakeClient.InstallSkillsTab()
     return tab
 end
 
+---@class FakeSettingsView
+---@field checkboxes table[] each AddCheckboxButton's choices and options, in order
+---@field dropdowns table[] each AddComboBox, with its options and selected id
+---@field hexBoxes table[] each AddTextField, with its options and text
+---@field samples table[] each AddText drawn as a sample, with its rgba
+---@field destroyed boolean
+
+local SETTINGS_VIEW_METHODS = {
+    AddTitle = function() end,
+    AddText = function(view, options)
+        local text = { rgba = type(options) == "table" and options.colour or nil }
+        if type(options) == "table" and options.text == "Sample" then
+            table.insert(view.samples, text)
+        end
+        return text
+    end,
+    AddCheckboxButton = function(view, choices, options)
+        table.insert(view.checkboxes, { choices = choices, options = options })
+    end,
+    AddComboBox = function(view, options)
+        local dropdown = {
+            options = options,
+            selected = options.selectedID,
+            Select = function(dropdown, id)
+                dropdown.selected = id
+            end,
+        }
+        table.insert(view.dropdowns, dropdown)
+        return dropdown
+    end,
+    AddTextField = function(view, options)
+        local hexBox = {
+            options = options,
+            text = options.text,
+            SetText = function(hexBox, text)
+                hexBox.text = text
+            end,
+        }
+        table.insert(view.hexBoxes, hexBox)
+        return hexBox
+    end,
+    Destroy = function(view)
+        view.destroyed = true
+    end,
+}
+
+---@return FakeSettingsView[] views every settings view mounted, oldest first
+function FakeClient.InstallSettingsView()
+    local views = {}
+    _G.ui = _G.ui or {}
+    _G.ui.SelectionChangeEvent = { DESELECTED = 0, SELECTED = 1 }
+    _G.ui.InputFieldActionResult =
+        { CONTENT_CHANGE = 2, SUBMIT = 3, SUBMIT_ON_ESCAPE = 4, SUBMIT_ON_FOCUS_LOSS = 5 }
+    _G.prettyui = _G.prettyui or {}
+    _G.prettyui.SimpleView = {
+        new = function()
+            local view = setmetatable({
+                checkboxes = {},
+                dropdowns = {},
+                hexBoxes = {},
+                samples = {},
+                destroyed = false,
+            }, { __index = SETTINGS_VIEW_METHODS })
+            table.insert(views, view)
+            return view
+        end,
+    }
+    return views
+end
+
 function FakeClient.RemoveAll()
     _G.Player = nil
     _G.PersistentDB = nil

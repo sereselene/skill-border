@@ -1,10 +1,11 @@
 --[[
-Wires Skill Border together: loads the settings, tracks each skill's milestone and draws the borders.
+Wires Skill Border together: the settings, each skill's milestone, the borders and the settings page.
 ]]
 
 local BorderLayer = require("src/ui/border_layer")
 local Milestones = require("src/core/milestones")
 local SavedSettings = require("src/core/saved_settings")
+local SettingsPage = require("src/ui/settings_page")
 local SkillXp = require("src/core/skill_xp")
 local Skills = require("src/data/skills")
 
@@ -56,7 +57,16 @@ local function onSkillTransmit(event)
     remember(SkillXp.FromTransmit(event))
 end
 
-local HANDLERS = { Logic = onLogic, SkillTransmit = onSkillTransmit }
+---@param event table a SettingsLayerReady event
+local function onSettingsLayerReady(event)
+    SettingsPage.Open(event.component, state.settings)
+end
+
+local HANDLERS = {
+    Logic = onLogic,
+    SettingsLayerReady = onSettingsLayerReady,
+    SkillTransmit = onSkillTransmit,
+}
 
 function App.Setup()
     resetState()
@@ -78,6 +88,7 @@ function App.Shutdown()
         end)
     end
     BorderLayer.Remove()
+    SettingsPage.Close()
     resetState()
 end
 

@@ -79,6 +79,31 @@ describe("app", function()
         end
     )
 
+    it(
+        "opens the settings page with the app's settings, so a colour picked draws next tick",
+        function()
+            local tab = FakeClient.InstallSkillsTab()
+            local views = FakeClient.InstallSettingsView()
+            App.Setup()
+            handlers.SettingsLayerReady({ component = { width = 400, height = 300 } })
+            local dropdown = views[1].dropdowns[5]
+            for _, entry in ipairs(dropdown.options.entries) do
+                if entry.label == "Gold" then
+                    dropdown.options.onChange(
+                        dropdown,
+                        entry.id,
+                        "Gold",
+                        ui.SelectionChangeEvent.SELECTED
+                    )
+                end
+            end
+            handlers.Logic()
+            assert.are.equal(0xd4a93cff, tab.canvases[1].outlines[1][6])
+            App.Shutdown()
+            assert.is_true(views[1].destroyed)
+        end
+    )
+
     it("unsubscribes and forgets every milestone on shutdown", function()
         App.Setup()
         App.Shutdown()
