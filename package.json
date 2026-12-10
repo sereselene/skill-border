@@ -7,12 +7,13 @@
   },
   "scripts": {
     "prepare": "lefthook install",
+    "lua-config": "sync-lua-config",
     "format": "stylua --config-path stylua.toml .",
     "format:check": "stylua --config-path stylua.toml --check ."
   },
   "devDependencies": {
     "@johnnymorganz/stylua-bin": "2.5.2",
-    "@sereselene/ci": "github:sereselene/ci#e64ebe5e78098c9f164c31302eeb57d3fefd59c1",
+    "@sereselene/ci": "github:sereselene/ci#46e71fe0f35603dd72a1f96028db5bc8200c774a",
     "lefthook": "2.3.1"
   }
 }
