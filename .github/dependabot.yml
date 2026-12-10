@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-type: development
+    ignore:
+      - dependency-name: "@johnnymorganz/stylua-bin"
+      - dependency-name: "@sereselene/ci"
+    groups:
+      development-dependencies:
+        dependency-type: development
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "build(tooling):"
+      prefix-development: "build(tooling):"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      sereselene-ci:
+        patterns:
+          - sereselene/ci*
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci(ci):"

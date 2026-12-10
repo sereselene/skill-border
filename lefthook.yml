@@ -1,0 +1,15 @@
+lefthook: node node_modules/lefthook/bin/index.js
+
+commit-msg:
+  commands:
+    commit-message:
+      run: node node_modules/@sereselene/ci/scripts/check-commit-message.mjs --rules .github/commit-message-rules.json {1}
+
+pre-commit:
+  commands:
+    stylua:
+      glob: "*.lua"
+      run: npx stylua --config-path stylua.toml --check {staged_files}
+    luacheck:
+      glob: "*.lua"
+      run: luacheck --config .luacheckrc {staged_files}
