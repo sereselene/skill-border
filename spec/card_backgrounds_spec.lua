@@ -1,3 +1,4 @@
+local BorderLayer = require("src/ui/border_layer")
 local CardBackgrounds = require("src/ui/card_backgrounds")
 local CardSpriteIds = require("src/core/card_sprite_ids")
 local FakeClient = require("spec/support/fake_client")
@@ -42,6 +43,19 @@ describe("card backgrounds", function()
         return count
     end
 
+    ---@param value any
+    ---@return any copied the value, with every table in it copied
+    local function deepCopy(value)
+        if type(value) ~= "table" then
+            return value
+        end
+        local copied = {}
+        for key, inner in pairs(value) do
+            copied[key] = deepCopy(inner)
+        end
+        return copied
+    end
+
     before_each(function()
         player = FakeClient.InstallPlayer({}, true)
         FakeClient.InstallSpriteIds({
@@ -63,6 +77,7 @@ describe("card backgrounds", function()
     end)
 
     after_each(function()
+        BorderLayer.Remove()
         CardBackgrounds.Remove()
         FakeClient.RemoveAll()
         _G.print:revert()
@@ -185,6 +200,58 @@ describe("card backgrounds", function()
         CardBackgrounds.Update(MILESTONES, settings)
         assert.are.equal(GOLD, attack.spriteID)
     end)
+
+    it(
+        "brings both border canvases back to the front every 25 ticks while shown, with cards off",
+        function()
+            SavedSettings.Set(settings, "cardBackgrounds", false)
+            BorderLayer.Update(MILESTONES, settings)
+            tab.grid.visibleGlobal = false
+            check()
+            assert.are.same({ "canvas 1", "canvas 2" }, tab.moves)
+            tab.grid.visibleGlobal = true
+            for _ = 1, 24 do
+                CardBackgrounds.Update(MILESTONES, settings)
+            end
+            assert.are.same({ "canvas 1", "canvas 2" }, tab.moves)
+            CardBackgrounds.Update(MILESTONES, settings)
+            assert.are.same({ "canvas 1", "canvas 2", "canvas 1", "canvas 2" }, tab.moves)
+        end
+    )
+
+    it("never reads or writes the border canvases in the card layer as cards", function()
+        for _ = 1, 50 do
+            BorderLayer.Update(MILESTONES, settings)
+            CardBackgrounds.Update(MILESTONES, settings)
+        end
+        assert.are.equal(GOLD, attack.spriteID)
+        for _, canvas in ipairs(tab.canvases) do
+            assert.are.same({}, canvas.unknownReads)
+            assert.is_nil(rawget(canvas, "sprite"))
+            assert.is_nil(rawget(canvas, "rgba"))
+        end
+    end)
+
+    it(
+        "moves and writes no game layer, grid or tile, and writes no card while switched off",
+        function()
+            SavedSettings.Set(settings, "cardBackgrounds", false)
+            local layers, tiles = deepCopy(tab.layers), deepCopy(tab.tiles)
+            for _ = 1, 50 do
+                BorderLayer.Update(MILESTONES, settings)
+                CardBackgrounds.Update(MILESTONES, settings)
+            end
+            BorderLayer.Remove()
+            assert.are.same(layers, tab.layers)
+            assert.are.same(tiles, tab.tiles)
+            for _, move in ipairs(tab.moves) do
+                assert.are.equal("string", type(move))
+            end
+            for _, card in pairs(tab.cards) do
+                assert.are.same({}, card.writes)
+            end
+        end
+    )
 
     it(
         "shows the game's sprite, with the tint, for a sprite name the client doesn't know",

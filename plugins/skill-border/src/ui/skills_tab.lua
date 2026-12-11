@@ -7,7 +7,6 @@ local SkillsTab = {}
 local INTERFACE_ID = 1466
 local TILE_CATEGORY = 0
 
-SkillsTab.TAB_PARENT = 1
 SkillsTab.CARD_LAYER = 2
 SkillsTab.TILE_GRID = 7
 

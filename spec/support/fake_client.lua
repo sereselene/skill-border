@@ -89,13 +89,17 @@ end
 ---@field alphas number[] every alpha written to it, oldest first
 ---@field size integer[]|nil
 ---@field destroyed boolean
+---@field number integer its place in the order canvases were made, from 1
+---@field unknownReads string[] every field read that a canvas doesn't have, such as a card's spriteID
 
 ---@class FakeSkillsTab
 ---@field loaded boolean whether interface 1466 is loaded
 ---@field grid table the tile grid, with its place, size, scroll, visibility and screen position
 ---@field tiles table<integer, table> each tile by dynamic id, three to a row
----@field canvases FakeCanvas[] every canvas created, oldest first
+---@field canvases FakeCanvas[] every canvas created, oldest first, each a child of the card layer after the cards
 ---@field cards table<integer, FakeCard> each card sprite by dynamic id, the same as the tile's
+---@field layers table<integer, table> the static layers 2 to 7 in the tab parent, by static id, 7 being the grid
+---@field moves any[] each MoveToFront in order, a layer as its static id and a canvas as "canvas" and its number
 
 ---@class FakeCard
 ---@field spriteID integer
@@ -131,11 +135,24 @@ local CANVAS_METHODS = {
     AddGradientH = function(canvas, x, y, width, height, startColour, endColour)
         table.insert(canvas.gradients, { x, y, width, height, startColour, endColour })
     end,
-    MoveToFront = function(_canvas) end,
+    MoveToFront = function(canvas)
+        table.insert(canvas.moves, "canvas " .. canvas.number)
+    end,
     Destroy = function(canvas)
         canvas.destroyed = true
     end,
 }
+
+---@param canvas FakeCanvas
+---@param field string
+---@return function|nil method the canvas method, nil for any other field, which is recorded
+local function getCanvasField(canvas, field)
+    local method = CANVAS_METHODS[field]
+    if method == nil then
+        table.insert(rawget(canvas, "unknownReads"), field)
+    end
+    return method
+end
 
 ---@param canvas FakeCanvas
 ---@param field string
@@ -150,8 +167,10 @@ end
 
 ---@return FakeSkillsTab tab change its fields to change what the client reports
 function FakeClient.InstallSkillsTab()
-    local tabParent = {}
-    local tab = { loaded = true, tiles = {}, canvases = {}, cards = {} }
+    local tab = { loaded = true, tiles = {}, canvases = {}, cards = {}, layers = {}, moves = {} }
+    local function moveToFront(layer)
+        table.insert(tab.moves, layer.staticID)
+    end
     local cardComponents = {}
     tab.grid = {
         x = 5,
@@ -162,7 +181,13 @@ function FakeClient.InstallSkillsTab()
         scrollY = 0,
         visibleGlobal = true,
         xyGlobal = { x = 105, y = 130 },
+        staticID = 7,
+        MoveToFront = moveToFront,
     }
+    for staticId = 2, 6 do
+        tab.layers[staticId] = { staticID = staticId, MoveToFront = moveToFront }
+    end
+    tab.layers[7] = tab.grid
     for tileId = 0, 28 do
         tab.tiles[tileId] = {
             width = 60,
@@ -172,9 +197,8 @@ function FakeClient.InstallSkillsTab()
         tab.cards[tileId] = newCard()
         cardComponents[tileId] = tab.cards[tileId].component
     end
-    local componentByStaticId = { [1] = tabParent, [7] = tab.grid }
-    local childrenByIds =
-        { [1] = { [1] = tab.canvases }, [2] = { [0] = cardComponents }, [7] = { [0] = tab.tiles } }
+    local componentByStaticId = setmetatable({ [1] = {} }, { __index = tab.layers })
+    local childrenByIds = { [2] = { [0] = cardComponents }, [7] = { [0] = tab.tiles } }
     _G.ui = {
         Canvas = "Canvas",
         Interfaces = {
@@ -196,18 +220,23 @@ function FakeClient.InstallSkillsTab()
     }
     _G.prettyui = {
         NewComponent = function(componentType, parent, _componentIds)
-            assert(componentType == "Canvas" and parent == tabParent)
+            assert(componentType == "Canvas" and parent == tab.layers[2])
+            local number = #tab.canvases + 1
             local canvas = setmetatable({
-                staticID = 1,
-                categoryID = 1,
-                dynamicID = #tab.canvases + 1,
+                staticID = 2,
+                categoryID = 0,
+                dynamicID = 28 + number,
+                number = number,
+                unknownReads = {},
                 rectangles = {},
                 gradients = {},
                 draws = 0,
+                moves = tab.moves,
                 alphas = {},
                 destroyed = false,
-            }, { __index = CANVAS_METHODS, __newindex = setCanvasField })
-            tab.canvases[canvas.dynamicID] = canvas
+            }, { __index = getCanvasField, __newindex = setCanvasField })
+            tab.canvases[number] = canvas
+            cardComponents[canvas.dynamicID] = canvas
             return canvas
         end,
     }

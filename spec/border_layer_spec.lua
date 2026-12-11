@@ -326,6 +326,37 @@ describe("border layer", function()
         assert.are.equal(2, draws())
     end)
 
+    it(
+        "makes both canvases in the card layer, each brought to the front, main then animation",
+        function()
+            BorderLayer.Update(milestones, settings)
+            BorderLayer.Update(milestones, settings)
+            assert.are.same({ "canvas 1", "canvas 2" }, tab.moves)
+            assert.are.same({ 2, 2 }, { tab.canvases[1].staticID, tab.canvases[2].staticID })
+            assert.are.equal(8, #rectangles(tab.canvases[1]))
+        end
+    )
+
+    it(
+        "makes both canvases again on the next tick when the card layer is rebuilt, and keeps animating",
+        function()
+            settings.style = "glow"
+            settings.animation = "milestone200m"
+            BorderLayer.Update(milestones, settings)
+            tab.canvases[1].destroyed, tab.canvases[2].destroyed = true, true
+            BorderLayer.Update(milestones, settings)
+            assert.are.same({ "canvas 1", "canvas 2", "canvas 3", "canvas 4" }, tab.moves)
+            assert.are.same(
+                strips({ { 0, 0, 60, 27, 1, 0xa7b0baff }, { 1, 1, 58, 25, 1, 0xa7b0ba99 } }),
+                rectangles(tab.canvases[3])
+            )
+            assert.are.equal(6 * 4, #rectangles(tab.canvases[4]))
+            local pulses = #tab.canvases[4].alphas
+            BorderLayer.Update(milestones, settings)
+            assert.are.equal(pulses + 1, #tab.canvases[4].alphas)
+        end
+    )
+
     it("draws on a new canvas when the tab interface unloads and loads again", function()
         BorderLayer.Update(milestones, settings)
         tab.loaded = false
@@ -334,6 +365,7 @@ describe("border layer", function()
         BorderLayer.Update(milestones, settings)
         assert.are.equal(4, #tab.canvases)
         assert.are.equal(8, #rectangles())
+        assert.are.same({ "canvas 1", "canvas 2", "canvas 3", "canvas 4" }, tab.moves)
     end)
 
     it("destroys both canvases on shutdown, but not once the tab interface has gone", function()
@@ -342,10 +374,12 @@ describe("border layer", function()
         assert.is_true(tab.canvases[1].destroyed)
         assert.is_true(tab.canvases[2].destroyed)
         BorderLayer.Update(milestones, settings)
+        local moves = #tab.moves
         tab.loaded = false
         BorderLayer.Remove()
         assert.is_false(tab.canvases[3].destroyed)
         assert.is_false(tab.canvases[4].destroyed)
+        assert.are.equal(moves, #tab.moves)
     end)
 
     it("draws Rainbow by category as gradients, with its 200m glow inside the border", function()

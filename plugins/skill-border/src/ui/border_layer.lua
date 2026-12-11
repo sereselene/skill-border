@@ -1,5 +1,5 @@
 --[[
-Draws each skill's border over the Skills tab's tiles: still borders on one canvas, redrawn only when something changes, and animated ones on a second canvas in front.
+Draws each skill's border in the Skills tab's card layer, under the icons and numbers: still borders on one canvas, redrawn only on a change, and animated ones on a second canvas in front.
 ]]
 
 local BorderAnimation = require("src/ui/border_animation")
@@ -51,10 +51,10 @@ local function destroy(canvas)
     end
 end
 
----@param tabParent any
----@return LayerCanvas canvas in front of everything else in the tab
-local function newCanvas(tabParent)
-    local component = prettyui.NewComponent(ui.Canvas, tabParent, CANVAS_IDS)
+---@param cardLayer any
+---@return LayerCanvas canvas in front of the card sprites
+local function newCanvas(cardLayer)
+    local component = prettyui.NewComponent(ui.Canvas, cardLayer, CANVAS_IDS)
     component.clickthrough = true
     component:MoveToFront()
     return {
@@ -68,9 +68,9 @@ end
 local function createCanvases()
     destroy(layer.mainCanvas)
     destroy(layer.animationCanvas)
-    local tabParent = SkillsTab.Find(SkillsTab.TAB_PARENT)
-    layer.mainCanvas = newCanvas(tabParent)
-    layer.animationCanvas = newCanvas(tabParent)
+    local cardLayer = SkillsTab.Find(SkillsTab.CARD_LAYER)
+    layer.mainCanvas = newCanvas(cardLayer)
+    layer.animationCanvas = newCanvas(cardLayer)
     layer.changed = true
 end
 
@@ -166,6 +166,17 @@ end
 ---@param settings Settings
 function BorderLayer.Update(milestoneBySkillId, settings)
     Safe.Call(update, milestoneBySkillId, settings)
+end
+
+local function bringToFront()
+    if exists(layer.mainCanvas) and exists(layer.animationCanvas) then
+        layer.mainCanvas.component:MoveToFront()
+        layer.animationCanvas.component:MoveToFront()
+    end
+end
+
+function BorderLayer.BringToFront()
+    Safe.Call(bringToFront)
 end
 
 function BorderLayer.MarkChanged()

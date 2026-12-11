@@ -1,7 +1,8 @@
 --[[
-Gives each skill's card in the Skills tab its milestone's card sprite and tint, and hands the card back to the game while the skill is boosted or drained.
+Gives each skill's card its milestone's sprite and tint, handing it back to the game while boosted or drained, and on each check brings the borders back in front of the cards.
 ]]
 
+local BorderLayer = require("src/ui/border_layer")
 local CardLooks = require("src/data/card_looks")
 local CardSpriteIds = require("src/core/card_sprite_ids")
 local Colour = require("src/core/colour")
@@ -101,18 +102,22 @@ local function applyAll(milestoneBySkillId, settings)
     end
 end
 
+---@return boolean changed whether any card still holds a look the plugin set
+local function anyChanged()
+    return next(cards.writtenSprites) ~= nil or next(cards.writtenRgbas) ~= nil
+end
+
 ---@param milestoneBySkillId table<integer, MilestoneId>
 ---@param settings Settings
 local function check(milestoneBySkillId, settings)
     local grid = SkillsTab.FindGrid()
-    if grid ~= nil and grid.visibleGlobal then
+    if grid == nil or not grid.visibleGlobal then
+        return
+    end
+    BorderLayer.BringToFront()
+    if settings.cardBackgrounds or anyChanged() then
         applyAll(milestoneBySkillId, settings)
     end
-end
-
----@return boolean changed whether any card still holds a look the plugin set
-local function anyChanged()
-    return next(cards.writtenSprites) ~= nil or next(cards.writtenRgbas) ~= nil
 end
 
 ---@param milestoneBySkillId table<integer, MilestoneId>
@@ -123,9 +128,7 @@ function CardBackgrounds.Update(milestoneBySkillId, settings)
         return
     end
     cards.ticks = 0
-    if settings.cardBackgrounds or anyChanged() then
-        Safe.Call(check, milestoneBySkillId, settings)
-    end
+    Safe.Call(check, milestoneBySkillId, settings)
 end
 
 local function restore()
