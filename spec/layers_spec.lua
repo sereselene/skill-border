@@ -7,6 +7,7 @@ local MODULES = {
     "src/core/colour",
     "src/core/milestones",
     "src/core/paint",
+    "src/core/safe",
     "src/core/saved_settings",
     "src/core/skill_xp",
     "src/data/defaults",

@@ -5,6 +5,7 @@ The settings page beside Skill Border in the Plugin Hub: each milestone's switch
 local BorderLayer = require("src/ui/border_layer")
 local Choices = require("src/core/choices")
 local Colour = require("src/core/colour")
+local Safe = require("src/core/safe")
 local SavedSettings = require("src/core/saved_settings")
 local SettingsOptions = require("src/data/settings_options")
 
@@ -14,20 +15,19 @@ local LABEL_WIDTH = 170
 local COLOUR_WIDTH = 110
 local HEX_WIDTH = 80
 local HEX_LENGTH = 7
-local INSET_WIDTH = 180
+local CHOICE_WIDTH = 180
 
 local COLOUR_ENTRIES, COLOUR_BY_ID = Choices.Sorted(SettingsOptions.COLOUR_CHOICES)
-local INSET_ENTRIES, INSET_BY_ID = Choices.Sorted(SettingsOptions.INSET_CHOICES)
 local CUSTOM_ID = Choices.IdFor(COLOUR_BY_ID, SettingsOptions.CUSTOM_COLOUR)
 
 ---@type any|nil the mounted SimpleView
 local view = nil
 
 ---@param handler function
----@return function guarded the handler, run in pcall
+---@return function guarded the handler, run through Safe.Call
 local function guarded(handler)
     return function(...)
-        pcall(handler, ...)
+        Safe.Call(handler, ...)
     end
 end
 
@@ -113,16 +113,18 @@ local function addMilestoneRow(settings, row)
 end
 
 ---@param settings Settings
-local function addInsetRow(settings)
-    view:AddText({ text = SettingsOptions.INSET_LABEL, width = LABEL_WIDTH })
+---@param row ChoiceRow
+local function addChoiceRow(settings, row)
+    local entries, valueById = Choices.Sorted(row.choices)
+    view:AddText({ text = row.label, width = LABEL_WIDTH })
     view:AddComboBox({
         inline = true,
-        width = INSET_WIDTH,
-        entries = INSET_ENTRIES,
-        selectedID = Choices.IdFor(INSET_BY_ID, settings.borderInset),
+        width = CHOICE_WIDTH,
+        entries = entries,
+        selectedID = Choices.IdFor(valueById, settings[row.setting]),
         onChange = guarded(function(_, id, _, eventType)
             if isSelection(eventType) then
-                change(settings, "borderInset", INSET_BY_ID[id])
+                change(settings, row.setting, valueById[id])
             end
         end),
     })
@@ -142,7 +144,9 @@ local function build(component, settings)
         addMilestoneRow(settings, row)
     end
     view:AddTitle(SettingsOptions.BORDER_HEADING)
-    addInsetRow(settings)
+    for _, row in ipairs(SettingsOptions.BORDER_ROWS) do
+        addChoiceRow(settings, row)
+    end
 end
 
 local function destroy()
@@ -153,12 +157,12 @@ end
 ---@param settings Settings the app's settings, changed in place
 function SettingsPage.Open(component, settings)
     SettingsPage.Close()
-    pcall(build, component, settings)
+    Safe.Call(build, component, settings)
 end
 
 function SettingsPage.Close()
     if view ~= nil then
-        pcall(destroy)
+        Safe.Call(destroy)
     end
     view = nil
 end

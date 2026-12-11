@@ -28,10 +28,23 @@ describe("paint", function()
         assert.are.equal(2, paint.inset)
     end)
 
-    it("draws nothing below 99, or at a milestone switched off", function()
-        assert.is_nil(Paint.ForMilestone(nil, settings))
-        settings.milestonesShown["200m"] = false
-        assert.is_nil(Paint.ForMilestone("200m", settings))
+    it("gives Original no glow, and Glow a glow in the milestone colour that grows", function()
+        assert.is_nil(Paint.ForMilestone("200m", settings).glow)
+        settings.style = "glow"
+        for strength, milestone in ipairs({ "99", "110", "120", "150", "200m" }) do
+            local paint = Paint.ForMilestone(milestone, settings)
+            assert.are.same({ colour = paint.colours[1], strength = strength }, paint.glow)
+        end
+        assert.is_nil(Paint.ForMilestone("200m", settings).icon)
+    end)
+
+    it("draws nothing below 99, or at a milestone switched off, in any style", function()
+        for _, style in ipairs({ "solid", "glow" }) do
+            settings.style = style
+            settings.milestonesShown["200m"] = false
+            assert.is_nil(Paint.ForMilestone(nil, settings))
+            assert.is_nil(Paint.ForMilestone("200m", settings))
+        end
     end)
 
     it("shows no icon when the icon set is None", function()

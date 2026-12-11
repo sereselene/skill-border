@@ -1,6 +1,8 @@
 --[[
-What the settings page shows: its text, a row for each milestone, the named colours and the inset choices.
+What the settings page shows: its text, a row for each milestone, the named colours and the border's choices.
 ]]
+
+local Styles = require("src/data/styles")
 
 ---@class Choice
 ---@field label string what the player sees
@@ -10,12 +12,16 @@ What the settings page shows: its text, a row for each milestone, the named colo
 ---@field milestone MilestoneId
 ---@field label string
 
+---@class ChoiceRow
+---@field label string
+---@field setting string the setting the row saves
+---@field choices Choice[]
+
 local SettingsOptions = {}
 
 SettingsOptions.INTRO = "Changes save straight away."
 SettingsOptions.MILESTONES_HEADING = "Milestones"
 SettingsOptions.BORDER_HEADING = "Border"
-SettingsOptions.INSET_LABEL = "Inset"
 SettingsOptions.SAMPLE = "Sample"
 SettingsOptions.CUSTOM_COLOUR = "custom"
 
@@ -44,11 +50,24 @@ SettingsOptions.COLOUR_CHOICES = {
     { label = "Custom", value = SettingsOptions.CUSTOM_COLOUR },
 }
 
----@type Choice[]
-SettingsOptions.INSET_CHOICES = {
-    { label = "0 pixels, on the edge", value = 0 },
-    { label = "1 pixel in", value = 1 },
-    { label = "2 pixels in", value = 2 },
+---@type Choice[] every style, by the name players see
+local styleChoices = {}
+for id, style in pairs(Styles.BY_ID) do
+    table.insert(styleChoices, { label = style.name, value = id })
+end
+
+---@type ChoiceRow[] the rows under the Border heading, in order
+SettingsOptions.BORDER_ROWS = {
+    { label = "Style", setting = "style", choices = styleChoices },
+    {
+        label = "Inset",
+        setting = "borderInset",
+        choices = {
+            { label = "0 pixels, on the edge", value = 0 },
+            { label = "1 pixel in", value = 1 },
+            { label = "2 pixels in", value = 2 },
+        },
+    },
 }
 
 return SettingsOptions

@@ -20,7 +20,11 @@ describe("choices", function()
     end)
 
     it("finds the entry standing for each named colour and inset, and none for others", function()
-        for _, list in ipairs({ SettingsOptions.COLOUR_CHOICES, SettingsOptions.INSET_CHOICES }) do
+        local lists = { SettingsOptions.COLOUR_CHOICES }
+        for _, row in ipairs(SettingsOptions.BORDER_ROWS) do
+            table.insert(lists, row.choices)
+        end
+        for _, list in ipairs(lists) do
             local entries, valueById = Choices.Sorted(list)
             for _, choice in ipairs(list) do
                 assert.are.equal(

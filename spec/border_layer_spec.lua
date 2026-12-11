@@ -54,6 +54,32 @@ describe("border layer", function()
         assert.are.same({}, outlines())
     end)
 
+    it("draws Glow as the border plus one fading outline a unit further in per strength", function()
+        settings.style = "glow"
+        milestones = { [0] = "200m" }
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({
+            { 0, 0, 60, 27, 1, 0x3c8de0ff },
+            { 1, 1, 58, 25, 1, 0x3c8de099 },
+            { 2, 2, 56, 23, 1, 0x3c8de07c },
+            { 3, 3, 54, 21, 1, 0x3c8de060 },
+            { 4, 4, 52, 19, 1, 0x3c8de043 },
+            { 5, 5, 50, 17, 1, 0x3c8de026 },
+        }, outlines())
+    end)
+
+    it("starts Glow's outlines inside the border at inset 2", function()
+        settings.style = "glow"
+        settings.borderInset = 2
+        milestones = { [0] = "110" }
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({
+            { 2, 2, 56, 23, 1, 0xc27a3fff },
+            { 3, 3, 54, 21, 1, 0xc27a3f99 },
+            { 4, 4, 52, 19, 1, 0xc27a3f26 },
+        }, outlines())
+    end)
+
     it("moves the border in from the tile edge by the inset on each side", function()
         milestones = { [0] = "99" }
         for _, inset in ipairs({ 1, 2 }) do

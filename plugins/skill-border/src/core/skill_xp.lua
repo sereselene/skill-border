@@ -2,6 +2,8 @@
 Reads from the client whether the player is logged in, each skill's XP, and what a SkillTransmit event reports.
 ]]
 
+local Safe = require("src/core/safe")
+
 local SkillXp = {}
 
 ---@param value any
@@ -14,21 +16,26 @@ local function wholeExperience(value)
     return nil
 end
 
+---@return boolean available
+local function isAvailable()
+    return Player.IsAvailable()
+end
+
+---@param skillId integer
+---@return any experience what the client reports
+local function readExperience(skillId)
+    return Player.GetXPUncapped(skillId)
+end
+
 ---@return boolean available whether a player is logged in and in a game world
 function SkillXp.PlayerAvailable()
-    local read, available = pcall(function()
-        return Player.IsAvailable()
-    end)
-    return read and available == true
+    return Safe.Call(isAvailable) == true
 end
 
 ---@param skillId integer
 ---@return integer|nil experience nil when the client gives no valid value
 function SkillXp.Read(skillId)
-    local read, experience = pcall(function()
-        return Player.GetXPUncapped(skillId)
-    end)
-    return read and wholeExperience(experience) or nil
+    return wholeExperience(Safe.Call(readExperience, skillId))
 end
 
 ---@param event table a SkillTransmit event

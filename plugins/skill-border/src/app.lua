@@ -4,6 +4,7 @@ Wires Skill Border together: the settings, each skill's milestone, the borders a
 
 local BorderLayer = require("src/ui/border_layer")
 local Milestones = require("src/core/milestones")
+local Safe = require("src/core/safe")
 local SavedSettings = require("src/core/saved_settings")
 local SettingsPage = require("src/ui/settings_page")
 local SkillXp = require("src/core/skill_xp")
@@ -68,24 +69,31 @@ local HANDLERS = {
     SkillTransmit = onSkillTransmit,
 }
 
+---@param eventName string
+---@param handler function
+local function subscribe(eventName, handler)
+    Event[eventName].Subscribe(SUBSCRIPTION_NAME, function(event)
+        Safe.Call(handler, event)
+    end)
+end
+
+---@param eventName string
+local function unsubscribe(eventName)
+    Event[eventName].Unsubscribe(SUBSCRIPTION_NAME)
+end
+
 function App.Setup()
     resetState()
     state.settings = SavedSettings.Load()
     onLogic()
     for eventName, handler in pairs(HANDLERS) do
-        pcall(function()
-            Event[eventName].Subscribe(SUBSCRIPTION_NAME, function(event)
-                pcall(handler, event)
-            end)
-        end)
+        Safe.Call(subscribe, eventName, handler)
     end
 end
 
 function App.Shutdown()
     for eventName in pairs(HANDLERS) do
-        pcall(function()
-            Event[eventName].Unsubscribe(SUBSCRIPTION_NAME)
-        end)
+        Safe.Call(unsubscribe, eventName)
     end
     BorderLayer.Remove()
     SettingsPage.Close()

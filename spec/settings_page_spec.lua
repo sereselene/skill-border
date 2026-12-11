@@ -2,6 +2,7 @@ local BorderLayer = require("src/ui/border_layer")
 local FakeClient = require("spec/support/fake_client")
 local SavedSettings = require("src/core/saved_settings")
 local SettingsPage = require("src/ui/settings_page")
+local Styles = require("src/data/styles")
 
 describe("settings page", function()
     local held
@@ -69,7 +70,7 @@ describe("settings page", function()
             assert.are.equal("Custom", shown(view.dropdowns[3]))
             assert.are.equal("123ABC", view.hexBoxes[3].text)
             assert.are.equal(0x123abcff, view.samples[3].rgba)
-            assert.are.equal("0 pixels, on the edge", shown(view.dropdowns[6]))
+            assert.are.equal("0 pixels, on the edge", shown(view.dropdowns[7]))
         end
     )
 
@@ -124,9 +125,34 @@ describe("settings page", function()
     end)
 
     it("saves the inset picked", function()
-        pick(view.dropdowns[6], "2 pixels in")
+        pick(view.dropdowns[7], "2 pixels in")
         assert.are.same({ value = 2 }, held.skill_border_border_inset)
         assert.are.equal(2, settings.borderInset)
+    end)
+
+    it("lists every style by name in the Style dropdown, and saves the style picked", function()
+        Styles.BY_ID.added = { name = "Added style", milestones = Styles.BY_ID.solid.milestones }
+        package.loaded["src/data/settings_options"] = nil
+        package.loaded["src/ui/settings_page"] = nil
+        require("src/ui/settings_page").Open({ width = 400, height = 300 }, settings)
+        local dropdown = views[2].dropdowns[6]
+        local names, labels = {}, {}
+        for _, style in pairs(Styles.BY_ID) do
+            table.insert(names, style.name)
+        end
+        for _, entry in ipairs(dropdown.options.entries) do
+            table.insert(labels, entry.label)
+        end
+        table.sort(names)
+        assert.are.same(names, labels)
+        assert.are.equal("Original", shown(dropdown))
+        pick(dropdown, "Glow")
+        assert.are.same({ value = "glow" }, held.skill_border_style)
+        assert.are.equal("glow", settings.style)
+        assert.spy(BorderLayer.MarkChanged).was_called(1)
+        Styles.BY_ID.added = nil
+        package.loaded["src/data/settings_options"] = nil
+        package.loaded["src/ui/settings_page"] = nil
     end)
 
     it("destroys the old page when opened again, and the page on close", function()

@@ -2,7 +2,9 @@
 Draws each skill's border on one canvas over the Skills tab's tiles, redrawing only when something changes.
 ]]
 
+local Colour = require("src/core/colour")
 local Paint = require("src/core/paint")
+local Safe = require("src/core/safe")
 local Skills = require("src/data/skills")
 
 local BorderLayer = {}
@@ -12,6 +14,9 @@ local TAB_PARENT = 1
 local TILE_GRID = 7
 local TILE_CATEGORY = 0
 local BORDER_THICKNESS = 1
+local GLOW_DIRECTION = 1
+local GLOW_FIRST_ALPHA = 153
+local GLOW_LAST_ALPHA = 38
 local CANVAS_IDS = { categoryID = "auto" }
 
 ---@class BorderLayerState
@@ -85,6 +90,53 @@ local function gridChanged(grid)
     return true
 end
 
+---@param line integer which glow line, 1 beside the border
+---@param strength integer how many glow lines there are
+---@return integer alpha fading from the first line to the last
+local function glowAlpha(line, strength)
+    if strength == 1 then
+        return GLOW_FIRST_ALPHA
+    end
+    local fade = (GLOW_FIRST_ALPHA - GLOW_LAST_ALPHA) * (line - 1) / (strength - 1)
+    return math.floor(GLOW_FIRST_ALPHA - fade + 0.5)
+end
+
+---@param canvas any
+---@param left integer the tile's left edge on the canvas
+---@param top integer the tile's top edge on the canvas
+---@param tile any
+---@param offset integer how far inside the tile's edge the outline sits
+---@param colour integer packed 0xRRGGBBAA
+local function addOutline(canvas, left, top, tile, offset, colour)
+    canvas:AddOutline(
+        left + offset,
+        top + offset,
+        tile.width - offset * 2,
+        tile.height - offset * 2,
+        BORDER_THICKNESS,
+        colour
+    )
+end
+
+---@param canvas any
+---@param tile any
+---@param origin any the tile grid's global position
+---@param paint Paint
+local function drawTile(canvas, tile, origin, paint)
+    local position = tile.xyGlobal
+    local left, top = position.x - origin.x, position.y - origin.y
+    addOutline(canvas, left, top, tile, paint.inset, paint.colours[1])
+    local glow = paint.glow
+    if glow == nil then
+        return
+    end
+    for line = 1, glow.strength do
+        local offset = paint.inset + GLOW_DIRECTION * line
+        local colour = Colour.WithAlpha(glow.colour, glowAlpha(line, glow.strength))
+        addOutline(canvas, left, top, tile, offset, colour)
+    end
+end
+
 ---@param grid any
 ---@param milestoneBySkillId table<integer, MilestoneId>
 ---@param settings Settings
@@ -99,15 +151,7 @@ local function draw(grid, milestoneBySkillId, settings)
         local tile = paint
             and ui.Interfaces:GetComponent(SKILLS_TAB, TILE_GRID, TILE_CATEGORY, skill.tileId)
         if tile then
-            local position = tile.xyGlobal
-            canvas:AddOutline(
-                position.x - origin.x + paint.inset,
-                position.y - origin.y + paint.inset,
-                tile.width - paint.inset * 2,
-                tile.height - paint.inset * 2,
-                BORDER_THICKNESS,
-                paint.colours[1]
-            )
+            drawTile(canvas, tile, origin, paint)
         end
     end
 end
@@ -141,7 +185,7 @@ end
 ---@param milestoneBySkillId table<integer, MilestoneId>
 ---@param settings Settings
 function BorderLayer.Update(milestoneBySkillId, settings)
-    pcall(update, milestoneBySkillId, settings)
+    Safe.Call(update, milestoneBySkillId, settings)
 end
 
 function BorderLayer.MarkChanged()
@@ -149,7 +193,7 @@ function BorderLayer.MarkChanged()
 end
 
 function BorderLayer.Remove()
-    pcall(remove)
+    Safe.Call(remove)
     resetLayer()
 end
 

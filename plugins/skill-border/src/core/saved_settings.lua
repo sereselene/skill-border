@@ -3,6 +3,7 @@ Loads and saves the settings in PersistentDB, using the default for any saved va
 ]]
 
 local Defaults = require("src/data/defaults")
+local Safe = require("src/core/safe")
 
 ---@class Settings
 ---@field style string
@@ -52,15 +53,25 @@ local function keyFor(definition, entry)
     return KEY_PREFIX .. definition.key .. (entry and "_" .. entry or "")
 end
 
+---@param key string
+---@return any record what was saved under the key, nil when nothing was
+local function readRecord(key)
+    return PersistentDB:GetStructuredData(key)
+end
+
+---@param key string
+---@param record table
+local function saveRecord(key, record)
+    PersistentDB:SetStructuredData(key, record)
+end
+
 ---@param definition SettingDefinition
 ---@param entry string|nil
 ---@param default any
 ---@return any value the saved value when it's valid, otherwise the default
 local function loadValue(definition, entry, default)
-    local read, record = pcall(function()
-        return PersistentDB:GetStructuredData(keyFor(definition, entry))
-    end)
-    if not read or type(record) ~= "table" then
+    local record = Safe.Call(readRecord, keyFor(definition, entry))
+    if type(record) ~= "table" then
         return default
     end
     local checked = checkers[definition.kind](definition, record.value)
@@ -103,12 +114,11 @@ function SavedSettings.Set(settings, name, value, entry)
         return false
     end
     holder[field] = checked
-    pcall(function()
-        PersistentDB:SetStructuredData(
-            keyFor(definition, entry),
-            { value = SAVED_VALUE_BY_SWITCH[checked] or checked }
-        )
-    end)
+    Safe.Call(
+        saveRecord,
+        keyFor(definition, entry),
+        { value = SAVED_VALUE_BY_SWITCH[checked] or checked }
+    )
     return true
 end
 
