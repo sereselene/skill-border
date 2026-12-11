@@ -13,7 +13,7 @@ local SKILLS_TAB = 1466
 local TAB_PARENT = 1
 local TILE_GRID = 7
 local TILE_CATEGORY = 0
-local BORDER_THICKNESS = 1
+local GLOW_LINE_THICKNESS = 1
 local GLOW_DIRECTION = 1
 local GLOW_FIRST_ALPHA = 153
 local GLOW_LAST_ALPHA = 38
@@ -105,15 +105,16 @@ end
 ---@param left integer the tile's left edge on the canvas
 ---@param top integer the tile's top edge on the canvas
 ---@param tile any
----@param offset integer how far inside the tile's edge the outline sits
+---@param offset integer how far inside the tile's edge the outline's outer edge sits
+---@param thickness integer how far the outline reaches inward from its outer edge
 ---@param colour integer packed 0xRRGGBBAA
-local function addOutline(canvas, left, top, tile, offset, colour)
+local function addOutline(canvas, left, top, tile, offset, thickness, colour)
     canvas:AddOutline(
         left + offset,
         top + offset,
         tile.width - offset * 2,
         tile.height - offset * 2,
-        BORDER_THICKNESS,
+        thickness,
         colour
     )
 end
@@ -122,29 +123,23 @@ end
 ---@param left integer the tile's left edge on the canvas
 ---@param top integer the tile's top edge on the canvas
 ---@param tile any
----@param offset integer how far inside the tile's edge the border sits
----@param colours integer[] packed 0xRRGGBBAA, left to right
-local function addGradientBorder(canvas, left, top, tile, offset, colours)
-    local x, y = left + offset, top + offset
-    local width, height = tile.width - offset * 2, tile.height - offset * 2
-    local bottom = y + height - BORDER_THICKNESS
+---@param paint Paint
+local function addGradientBorder(canvas, left, top, tile, paint)
+    local colours, thickness = paint.colours, paint.thickness
+    local x, y = left + paint.inset, top + paint.inset
+    local width, height = tile.width - paint.inset * 2, tile.height - paint.inset * 2
+    local bottom = y + height - thickness
     local segments = #colours - 1
     for segment = 1, segments do
         local from = x + width * (segment - 1) // segments
         local to = x + width * segment // segments
         local first, last = colours[segment], colours[segment + 1]
-        canvas:AddGradientH(from, y, to - from, BORDER_THICKNESS, first, last)
-        canvas:AddGradientH(from, bottom, to - from, BORDER_THICKNESS, first, last)
+        canvas:AddGradientH(from, y, to - from, thickness, first, last)
+        canvas:AddGradientH(from, bottom, to - from, thickness, first, last)
     end
-    local sideTop, sideHeight = y + BORDER_THICKNESS, height - BORDER_THICKNESS * 2
-    canvas:AddRectangle(x, sideTop, BORDER_THICKNESS, sideHeight, colours[1])
-    canvas:AddRectangle(
-        x + width - BORDER_THICKNESS,
-        sideTop,
-        BORDER_THICKNESS,
-        sideHeight,
-        colours[#colours]
-    )
+    local sideTop, sideHeight = y + thickness, height - thickness * 2
+    canvas:AddRectangle(x, sideTop, thickness, sideHeight, colours[1])
+    canvas:AddRectangle(x + width - thickness, sideTop, thickness, sideHeight, colours[#colours])
 end
 
 ---@param canvas any
@@ -155,18 +150,19 @@ local function drawTile(canvas, tile, origin, paint)
     local position = tile.xyGlobal
     local left, top = position.x - origin.x, position.y - origin.y
     if paint.fill == "gradient" then
-        addGradientBorder(canvas, left, top, tile, paint.inset, paint.colours)
+        addGradientBorder(canvas, left, top, tile, paint)
     else
-        addOutline(canvas, left, top, tile, paint.inset, paint.colours[1])
+        addOutline(canvas, left, top, tile, paint.inset, paint.thickness, paint.colours[1])
     end
     local glow = paint.glow
     if glow == nil then
         return
     end
+    local glowEdge = GLOW_DIRECTION > 0 and paint.inset + paint.thickness - 1 or paint.inset
     for line = 1, glow.strength do
-        local offset = paint.inset + GLOW_DIRECTION * line
+        local offset = glowEdge + GLOW_DIRECTION * line
         local colour = Colour.WithAlpha(glow.colour, glowAlpha(line, glow.strength))
-        addOutline(canvas, left, top, tile, offset, colour)
+        addOutline(canvas, left, top, tile, offset, GLOW_LINE_THICKNESS, colour)
     end
 end
 

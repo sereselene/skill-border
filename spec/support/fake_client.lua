@@ -166,19 +166,12 @@ end
 ---@class FakeSettingsView
 ---@field checkboxes table[] each AddCheckboxButton's choices and options, in order
 ---@field dropdowns table[] each AddComboBox, with its options and selected id
----@field hexBoxes table[] each AddTextField, with its options and text
----@field samples table[] each AddText drawn as a sample, with its rgba
+---@field pickers table[] each AddColourPicker, with its options, value and how often it was opened
 ---@field destroyed boolean
 
 local SETTINGS_VIEW_METHODS = {
     AddTitle = function() end,
-    AddText = function(view, options)
-        local text = { rgba = type(options) == "table" and options.colour or nil }
-        if type(options) == "table" and options.text == "Sample" then
-            table.insert(view.samples, text)
-        end
-        return text
-    end,
+    AddText = function() end,
     AddCheckboxButton = function(view, choices, options)
         table.insert(view.checkboxes, { choices = choices, options = options })
     end,
@@ -188,21 +181,30 @@ local SETTINGS_VIEW_METHODS = {
             selected = options.selectedID,
             Select = function(dropdown, id)
                 dropdown.selected = id
+                dropdown.options.onChange(dropdown, id, nil, ui.SelectionChangeEvent.SELECTED)
             end,
         }
         table.insert(view.dropdowns, dropdown)
         return dropdown
     end,
-    AddTextField = function(view, options)
-        local hexBox = {
+    AddColourPicker = function(view, options)
+        local picker = {
             options = options,
-            text = options.text,
-            SetText = function(hexBox, text)
-                hexBox.text = text
+            value = options.value,
+            opened = 0,
+            SetValue = function(picker, colour, notify)
+                picker.value = colour
+                if notify ~= false then
+                    picker.options.onChange(picker, colour)
+                end
+            end,
+            Open = function(picker)
+                picker.opened = picker.opened + 1
+                return true
             end,
         }
-        table.insert(view.hexBoxes, hexBox)
-        return hexBox
+        table.insert(view.pickers, picker)
+        return picker
     end,
     Destroy = function(view)
         view.destroyed = true
@@ -214,16 +216,13 @@ function FakeClient.InstallSettingsView()
     local views = {}
     _G.ui = _G.ui or {}
     _G.ui.SelectionChangeEvent = { DESELECTED = 0, SELECTED = 1 }
-    _G.ui.InputFieldActionResult =
-        { CONTENT_CHANGE = 2, SUBMIT = 3, SUBMIT_ON_ESCAPE = 4, SUBMIT_ON_FOCUS_LOSS = 5 }
     _G.prettyui = _G.prettyui or {}
     _G.prettyui.SimpleView = {
         new = function()
             local view = setmetatable({
                 checkboxes = {},
                 dropdowns = {},
-                hexBoxes = {},
-                samples = {},
+                pickers = {},
                 destroyed = false,
             }, { __index = SETTINGS_VIEW_METHODS })
             table.insert(views, view)

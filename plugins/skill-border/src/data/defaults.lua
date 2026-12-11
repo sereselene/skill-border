@@ -35,6 +35,28 @@ Defaults.SETTINGS = {
             ["200m"] = 0x3c8de0,
         },
     },
+    ombreStartColours = {
+        key = "ombre_start_colour",
+        kind = "colour",
+        default = {
+            ["99"] = 0x5c6166,
+            ["110"] = 0x6b4323,
+            ["120"] = 0x755d21,
+            ["150"] = 0x553b76,
+            ["200m"] = 0x214e7b,
+        },
+    },
+    ombreEndColours = {
+        key = "ombre_end_colour",
+        kind = "colour",
+        default = {
+            ["99"] = 0xdcdfe3,
+            ["110"] = 0xe7cab2,
+            ["120"] = 0xeeddb1,
+            ["150"] = 0xd7c4ef,
+            ["200m"] = 0xb1d1f3,
+        },
+    },
     milestonesShown = {
         key = "milestone_shown",
         kind = "switch",
@@ -46,6 +68,13 @@ Defaults.SETTINGS = {
         minimum = 0,
         maximum = 2,
         default = 0,
+    },
+    borderThickness = {
+        key = "border_thickness",
+        kind = "whole",
+        minimum = 1,
+        maximum = 3,
+        default = 1,
     },
     iconSet = {
         key = "icon_set",

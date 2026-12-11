@@ -3,11 +3,10 @@ Every border style as data: the name players see, and the look at each milestone
 ]]
 
 ---@alias FillKind "solid"|"gradient"
----@alias ColourSource "milestone"
+---@alias ColourSource "milestoneColours"|"ombreStartColours"|"ombreEndColours"
 
 ---@class ColourRef
----@field from ColourSource where the colour comes from
----@field tint number|nil from -1, towards black, to 1, towards white, unchanged when left out
+---@field from ColourSource the setting the colour comes from, read for the milestone
 
 ---@class GlowLook
 ---@field colour ColourRef
@@ -25,18 +24,11 @@ Every border style as data: the name players see, and the look at each milestone
 
 local Styles = {}
 
-local MILESTONE_COLOUR = { from = "milestone" }
+local MILESTONE_COLOUR = { from = "milestoneColours" }
+local OMBRE_START = { from = "ombreStartColours" }
+local OMBRE_END = { from = "ombreEndColours" }
 
----@param tint number
----@return ColourRef shade the milestone colour, tinted
-local function milestoneShade(tint)
-    return { from = "milestone", tint = tint }
-end
-
-local OMBRE_LOOK = {
-    fill = "gradient",
-    colours = { milestoneShade(-0.45), MILESTONE_COLOUR, milestoneShade(0.6) },
-}
+local OMBRE_LOOK = { fill = "gradient", colours = { OMBRE_START, OMBRE_END } }
 
 local ORIGINAL_LOOK = { fill = "solid", colours = { MILESTONE_COLOUR }, icon = "sparkle" }
 
@@ -79,16 +71,7 @@ Styles.BY_ID = {
             ["110"] = OMBRE_LOOK,
             ["120"] = OMBRE_LOOK,
             ["150"] = OMBRE_LOOK,
-            ["200m"] = {
-                fill = "gradient",
-                colours = {
-                    milestoneShade(-0.6),
-                    MILESTONE_COLOUR,
-                    milestoneShade(0.7),
-                    MILESTONE_COLOUR,
-                    milestoneShade(-0.6),
-                },
-            },
+            ["200m"] = { fill = "gradient", colours = { OMBRE_START, OMBRE_END, OMBRE_START } },
         },
     },
 }

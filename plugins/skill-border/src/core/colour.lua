@@ -1,5 +1,5 @@
 --[[
-Converts and tints colours between settings, hex text and the packed 0xRRGGBBAA integers canvases take.
+Converts colours between the 0xRRGGBB settings and the packed 0xRRGGBBAA integers canvases and PrettyUI take.
 ]]
 
 local Colour = {}
@@ -18,30 +18,9 @@ function Colour.WithAlpha(packed, alpha)
 end
 
 ---@param packed integer 0xRRGGBBAA
----@param amount number from -1, black, through 0, unchanged, to 1, white
----@return integer packed the tinted colour, with the same alpha
-function Colour.Tint(packed, amount)
-    local target = amount < 0 and 0 or 0xFF
-    local weight = math.abs(amount)
-    local tinted = packed & 0xFF
-    for shift = 8, 24, 8 do
-        local channel = (packed >> shift) & 0xFF
-        tinted = tinted | (math.floor(channel + (target - channel) * weight + 0.5) << shift)
-    end
-    return tinted
-end
-
----@param rgb integer 0xRRGGBB
----@return string hex six capital hex digits, with no #
-function Colour.Hex(rgb)
-    return string.format("%06X", rgb)
-end
-
----@param text any
----@return integer|nil rgb the colour, nil unless the text is six hex digits, with or without #
-function Colour.FromHex(text)
-    local digits = type(text) == "string" and text:match("^#?(%x%x%x%x%x%x)$")
-    return digits and tonumber(digits, 16) or nil
+---@return integer rgb the same colour as 0xRRGGBB, its alpha dropped
+function Colour.FromPacked(packed)
+    return (packed >> 8) & 0xFFFFFF
 end
 
 return Colour

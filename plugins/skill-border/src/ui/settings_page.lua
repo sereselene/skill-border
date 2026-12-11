@@ -1,5 +1,5 @@
 --[[
-The settings page beside Skill Border in the Plugin Hub: each milestone's switch and colour, and the border inset.
+The settings page beside Skill Border in the Plugin Hub: each milestone's switch and colours, and the border's choices.
 ]]
 
 local BorderLayer = require("src/ui/border_layer")
@@ -13,8 +13,6 @@ local SettingsPage = {}
 
 local LABEL_WIDTH = 170
 local COLOUR_WIDTH = 110
-local HEX_WIDTH = 80
-local HEX_LENGTH = 7
 local CHOICE_WIDTH = 180
 
 local COLOUR_ENTRIES, COLOUR_BY_ID = Choices.Sorted(SettingsOptions.COLOUR_CHOICES)
@@ -53,63 +51,74 @@ local function colourIdFor(rgb)
     return Choices.IdFor(COLOUR_BY_ID, rgb) or CUSTOM_ID
 end
 
----@param settings Settings
----@param row MilestoneRow
-local function addMilestoneRow(settings, row)
-    local milestone = row.milestone
-    local colours = settings.milestoneColours
-    local dropdown, hexBox, sample
+---@param dropdown any
+---@param id integer
+local function selectEntry(dropdown, id)
+    dropdown:Select(id)
+end
 
-    local function showColour()
-        hexBox:SetText(Colour.Hex(colours[milestone]), false)
-        sample.rgba = Colour.Opaque(colours[milestone])
+---@param settings Settings
+---@param setting string the colour setting the control saves
+---@param milestone MilestoneId
+local function addColourControl(settings, setting, milestone)
+    local colours = settings[setting]
+    local dropdown, picker
+    local selecting = false
+
+    local function showSavedEntry()
+        selecting = true
+        Safe.Call(selectEntry, dropdown, colourIdFor(colours[milestone]))
+        selecting = false
     end
 
-    view:AddCheckboxButton({
-        { text = row.label, value = milestone, selected = settings.milestonesShown[milestone] },
-    }, {
-        width = LABEL_WIDTH,
-        onChange = guarded(function(_, _, _, selected)
-            change(settings, "milestonesShown", selected, milestone)
-        end),
-    })
     dropdown = view:AddComboBox({
         inline = true,
         width = COLOUR_WIDTH,
         entries = COLOUR_ENTRIES,
         selectedID = colourIdFor(colours[milestone]),
         onChange = guarded(function(_, id, _, eventType)
-            local rgb = COLOUR_BY_ID[id]
-            if isSelection(eventType) and rgb ~= SettingsOptions.CUSTOM_COLOUR then
-                change(settings, "milestoneColours", rgb, milestone)
-                showColour()
-            end
-        end),
-    })
-    hexBox = view:AddTextField({
-        inline = true,
-        width = HEX_WIDTH,
-        maxLength = HEX_LENGTH,
-        text = Colour.Hex(colours[milestone]),
-        onChange = guarded(function(_, reason, text)
-            local results = ui.InputFieldActionResult
-            if reason == results.SUBMIT or reason == results.SUBMIT_ON_FOCUS_LOSS then
-                local rgb = Colour.FromHex(text)
-                if rgb ~= nil then
-                    change(settings, "milestoneColours", rgb, milestone)
-                end
-                dropdown:Select(colourIdFor(colours[milestone]))
-            elseif reason ~= results.SUBMIT_ON_ESCAPE then
+            if selecting or not isSelection(eventType) then
                 return
             end
-            showColour()
+            local rgb = COLOUR_BY_ID[id]
+            if rgb == SettingsOptions.CUSTOM_COLOUR then
+                showSavedEntry()
+                picker:Open()
+                return
+            end
+            change(settings, setting, rgb, milestone)
+            picker:SetValue(Colour.Opaque(rgb), false)
         end),
     })
-    sample = view:AddText({
+    picker = view:AddColourPicker({
         inline = true,
-        text = SettingsOptions.SAMPLE,
-        colour = Colour.Opaque(colours[milestone]),
+        value = Colour.Opaque(colours[milestone]),
+        onChange = guarded(function(_, colour)
+            change(settings, setting, Colour.FromPacked(colour), milestone)
+            showSavedEntry()
+        end),
     })
+end
+
+---@param settings Settings
+---@param row ColourRow
+local function addColourRow(settings, row)
+    local switch, milestone = row.switch, row.milestone
+    if switch == nil then
+        view:AddText({ text = row.label, width = LABEL_WIDTH })
+    else
+        view:AddCheckboxButton({
+            { text = row.label, value = milestone, selected = settings[switch][milestone] },
+        }, {
+            width = LABEL_WIDTH,
+            onChange = guarded(function(_, _, _, selected)
+                change(settings, switch, selected, milestone)
+            end),
+        })
+    end
+    for _, setting in ipairs(row.colourSettings) do
+        addColourControl(settings, setting, milestone)
+    end
 end
 
 ---@param settings Settings
@@ -139,9 +148,11 @@ local function build(component, settings)
         height = component.height,
     })
     view:AddText(SettingsOptions.INTRO)
-    view:AddTitle(SettingsOptions.MILESTONES_HEADING)
-    for _, row in ipairs(SettingsOptions.MILESTONE_ROWS) do
-        addMilestoneRow(settings, row)
+    for _, section in ipairs(SettingsOptions.COLOUR_SECTIONS) do
+        view:AddTitle(section.heading)
+        for _, row in ipairs(section.rows) do
+            addColourRow(settings, row)
+        end
     end
     view:AddTitle(SettingsOptions.BORDER_HEADING)
     for _, row in ipairs(SettingsOptions.BORDER_ROWS) do

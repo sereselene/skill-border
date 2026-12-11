@@ -15,6 +15,7 @@ describe("settings page", function()
     local function pick(dropdown, label)
         for _, entry in ipairs(dropdown.options.entries) do
             if entry.label == label then
+                dropdown.selected = entry.id
                 dropdown.options.onChange(
                     dropdown,
                     entry.id,
@@ -36,12 +37,11 @@ describe("settings page", function()
         return nil
     end
 
-    ---@param hexBox table
-    ---@param reason string the InputFieldActionResult name
-    ---@param text string what the player typed
-    local function enter(hexBox, reason, text)
-        hexBox.text = text
-        hexBox.options.onChange(hexBox, ui.InputFieldActionResult[reason], text)
+    ---@param picker table
+    ---@param colour integer packed 0xRRGGBBAA, as the picker gives it
+    local function accept(picker, colour)
+        picker.value = colour
+        picker.options.onChange(picker, colour)
     end
 
     before_each(function()
@@ -61,16 +61,14 @@ describe("settings page", function()
     end)
 
     it(
-        "shows each milestone's switch, colour, hex and sample, with Custom for an unnamed colour",
+        "shows each milestone's switch, colour and swatch, with Custom for an unnamed colour",
         function()
             assert.is_true(view.checkboxes[5].choices[1].selected)
             assert.are.equal("Silver", shown(view.dropdowns[1]))
-            assert.are.equal("A7B0BA", view.hexBoxes[1].text)
-            assert.are.equal(0xa7b0baff, view.samples[1].rgba)
+            assert.are.equal(0xa7b0baff, view.pickers[1].value)
             assert.are.equal("Custom", shown(view.dropdowns[3]))
-            assert.are.equal("123ABC", view.hexBoxes[3].text)
-            assert.are.equal(0x123abcff, view.samples[3].rgba)
-            assert.are.equal("0 pixels, on the edge", shown(view.dropdowns[7]))
+            assert.are.equal(0x123abcff, view.pickers[3].value)
+            assert.are.equal("0 pixels, on the edge", shown(view.dropdowns[17]))
         end
     )
 
@@ -84,48 +82,46 @@ describe("settings page", function()
         end
     )
 
-    it("saves a named colour picked, and shows its hex and sample in it", function()
-        pick(view.dropdowns[1], "Gold")
-        assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_99)
-        assert.are.equal(0xd4a93c, settings.milestoneColours["99"])
-        assert.are.equal("D4A93C", view.hexBoxes[1].text)
-        assert.are.equal(0xd4a93cff, view.samples[1].rgba)
-        assert.spy(BorderLayer.MarkChanged).was_called(1)
-    end)
+    it(
+        "saves a named colour under its key, and shows it in the swatch without the picker saving",
+        function()
+            pick(view.dropdowns[1], "Gold")
+            assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_99)
+            assert.are.equal(0xd4a93c, settings.milestoneColours["99"])
+            assert.are.equal(0xd4a93cff, view.pickers[1].value)
+            assert.spy(BorderLayer.MarkChanged).was_called(1)
+        end
+    )
 
-    it("saves nothing for a deselection or for picking Custom", function()
-        local dropdown = view.dropdowns[1]
-        dropdown.options.onChange(dropdown, 1, "Blue", ui.SelectionChangeEvent.DESELECTED)
-        pick(dropdown, "Custom")
-        assert.are.same({ skill_border_milestone_colour_120 = { value = 0x123abc } }, held)
-        assert.spy(BorderLayer.MarkChanged).was_not_called()
-    end)
+    it(
+        "opens the picker for Custom, saving nothing, and a close without accepting changes nothing",
+        function()
+            local dropdown = view.dropdowns[1]
+            dropdown.options.onChange(dropdown, 1, "Blue", ui.SelectionChangeEvent.DESELECTED)
+            pick(dropdown, "Custom")
+            assert.are.equal(1, view.pickers[1].opened)
+            assert.are.equal("Silver", shown(dropdown))
+            assert.are.equal(0xa7b0baff, view.pickers[1].value)
+            assert.are.equal(0xa7b0ba, settings.milestoneColours["99"])
+            assert.are.same({ skill_border_milestone_colour_120 = { value = 0x123abc } }, held)
+            assert.spy(BorderLayer.MarkChanged).was_not_called()
+        end
+    )
 
-    it("saves a valid hex on Enter or click away, and shows the matching name or Custom", function()
-        enter(view.hexBoxes[1], "SUBMIT", "#d4a93c")
+    it("saves an accepted colour once, and shows the matching name or Custom", function()
+        accept(view.pickers[1], 0xd4a93cff)
         assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_99)
         assert.are.equal("Gold", shown(view.dropdowns[1]))
-        assert.are.equal("D4A93C", view.hexBoxes[1].text)
-        enter(view.hexBoxes[2], "SUBMIT_ON_FOCUS_LOSS", "abcdef")
+        assert.spy(BorderLayer.MarkChanged).was_called(1)
+        accept(view.pickers[2], 0xabcdef80)
         assert.are.same({ value = 0xabcdef }, held.skill_border_milestone_colour_110)
+        assert.are.equal(0xabcdef, settings.milestoneColours["110"])
         assert.are.equal("Custom", shown(view.dropdowns[2]))
-        assert.are.equal("ABCDEF", view.hexBoxes[2].text)
-        assert.are.equal(0xabcdefff, view.samples[2].rgba)
-    end)
-
-    it("saves nothing for an invalid hex, Escape or typing, and puts the saved hex back", function()
-        enter(view.hexBoxes[1], "SUBMIT", "12345")
-        assert.are.equal("A7B0BA", view.hexBoxes[1].text)
-        enter(view.hexBoxes[1], "SUBMIT_ON_ESCAPE", "ffffff")
-        assert.are.equal("A7B0BA", view.hexBoxes[1].text)
-        enter(view.hexBoxes[1], "CONTENT_CHANGE", "ffffff")
-        assert.are.equal("ffffff", view.hexBoxes[1].text)
-        assert.are.same({ skill_border_milestone_colour_120 = { value = 0x123abc } }, held)
-        assert.spy(BorderLayer.MarkChanged).was_not_called()
+        assert.spy(BorderLayer.MarkChanged).was_called(2)
     end)
 
     it("saves the inset picked", function()
-        pick(view.dropdowns[7], "2 pixels in")
+        pick(view.dropdowns[17], "2 pixels in")
         assert.are.same({ value = 2 }, held.skill_border_border_inset)
         assert.are.equal(2, settings.borderInset)
     end)
@@ -135,7 +131,7 @@ describe("settings page", function()
         package.loaded["src/data/settings_options"] = nil
         package.loaded["src/ui/settings_page"] = nil
         require("src/ui/settings_page").Open({ width = 400, height = 300 }, settings)
-        local dropdown = views[2].dropdowns[6]
+        local dropdown = views[2].dropdowns[16]
         local names, labels = {}, {}
         for _, style in pairs(Styles.BY_ID) do
             table.insert(names, style.name)
@@ -153,6 +149,30 @@ describe("settings page", function()
         Styles.BY_ID.added = nil
         package.loaded["src/data/settings_options"] = nil
         package.loaded["src/ui/settings_page"] = nil
+    end)
+
+    it("saves the thickness picked", function()
+        pick(view.dropdowns[18], "3 pixels")
+        assert.are.same({ value = 3 }, held.skill_border_border_thickness)
+        assert.are.equal(3, settings.borderThickness)
+        assert.spy(BorderLayer.MarkChanged).was_called(1)
+    end)
+
+    it("saves a 99 start and a 200m end on their Ombre rows under their own keys", function()
+        assert.are.equal(5, #view.checkboxes)
+        pick(view.dropdowns[6], "Gold")
+        accept(view.pickers[15], 0xabcdefff)
+        assert.are.same({ value = 0xd4a93c }, held.skill_border_ombre_start_colour_99)
+        assert.are.same({ value = 0xabcdef }, held.skill_border_ombre_end_colour_200m)
+        assert.are.equal(0xd4a93c, settings.ombreStartColours["99"])
+        assert.are.equal(0xabcdef, settings.ombreEndColours["200m"])
+        assert.are.equal(0xd4a93cff, view.pickers[6].value)
+        assert.are.equal("Custom", shown(view.dropdowns[15]))
+        assert.is_nil(held.skill_border_ombre_end_colour_99)
+        assert.is_nil(held.skill_border_ombre_start_colour_200m)
+        assert.is_nil(held.skill_border_milestone_colour_99)
+        assert.is_nil(held.skill_border_milestone_colour_200m)
+        assert.spy(BorderLayer.MarkChanged).was_called(2)
     end)
 
     it("destroys the old page when opened again, and the page on close", function()

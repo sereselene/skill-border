@@ -1,5 +1,4 @@
 local Choices = require("src/core/choices")
-local Colour = require("src/core/colour")
 local SettingsOptions = require("src/data/settings_options")
 
 describe("choices", function()
@@ -34,25 +33,5 @@ describe("choices", function()
             end
             assert.is_nil(Choices.IdFor(valueById, 0x123abc))
         end
-    end)
-end)
-
-describe("hex colours", function()
-    it("writes a colour as six capital hex digits with no #", function()
-        assert.are.equal("A7B0BA", Colour.Hex(0xa7b0ba))
-        assert.are.equal("00000F", Colour.Hex(0x00000f))
-    end)
-
-    it("reads six hex digits, with or without #, in either case", function()
-        assert.are.equal(0xa7b0ba, Colour.FromHex("a7b0ba"))
-        assert.are.equal(0xa7b0ba, Colour.FromHex("#A7B0BA"))
-    end)
-
-    it("refuses anything else", function()
-        for _, text in ipairs({ "a7b0b", "#a7b0bab", "g7b0ba", "", "# a7b0ba", "##a7b0ba" }) do
-            assert.is_nil(Colour.FromHex(text), text)
-        end
-        assert.is_nil(Colour.FromHex(nil))
-        assert.is_nil(Colour.FromHex(0xa7b0ba))
     end)
 end)

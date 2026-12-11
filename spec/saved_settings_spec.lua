@@ -19,6 +19,8 @@ describe("saved settings", function()
             skill_border_milestone_shown_110 = { value = 0 },
             skill_border_milestone_shown_120 = { value = 1 },
             skill_border_border_inset = { value = 2.0 },
+            skill_border_border_thickness = { value = 3 },
+            skill_border_ombre_end_colour_200m = { value = 0x654321 },
             skill_border_icon_set = { value = "none" },
         })
         local settings = SavedSettings.Load()
@@ -27,6 +29,8 @@ describe("saved settings", function()
         assert.is_true(settings.milestonesShown["120"])
         assert.are.equal("integer", math.type(settings.borderInset))
         assert.are.equal(2, settings.borderInset)
+        assert.are.equal(3, settings.borderThickness)
+        assert.are.equal(0x654321, settings.ombreEndColours["200m"])
         assert.are.equal("none", settings.iconSet)
     end)
 
@@ -55,6 +59,13 @@ describe("saved settings", function()
     it("refuses an inset outside 0 to 2", function()
         FakeClient.InstallDatabase({ skill_border_border_inset = { value = 3 } })
         assert.are.equal(0, SavedSettings.Load().borderInset)
+    end)
+
+    it("refuses a thickness outside 1 to 3", function()
+        for _, thickness in ipairs({ 0, 4 }) do
+            FakeClient.InstallDatabase({ skill_border_border_thickness = { value = thickness } })
+            assert.are.equal(1, SavedSettings.Load().borderThickness)
+        end
     end)
 
     it("starts from the defaults when the database fails", function()

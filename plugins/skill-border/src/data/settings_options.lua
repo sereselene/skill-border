@@ -1,5 +1,5 @@
 --[[
-What the settings page shows: its text, a row for each milestone, the named colours and the border's choices.
+What the settings page shows: its text, its colour rows, the named colours and the border's choices.
 ]]
 
 local Styles = require("src/data/styles")
@@ -8,9 +8,15 @@ local Styles = require("src/data/styles")
 ---@field label string what the player sees
 ---@field value any what the choice saves
 
----@class MilestoneRow
----@field milestone MilestoneId
+---@class ColourRow
 ---@field label string
+---@field milestone MilestoneId the entry its colours save
+---@field colourSettings string[] the colour settings it shows, left to right
+---@field switch string|nil the switch setting shown as the row's checkbox, nil for a plain label
+
+---@class ColourSection
+---@field heading string
+---@field rows ColourRow[]
 
 ---@class ChoiceRow
 ---@field label string
@@ -20,18 +26,40 @@ local Styles = require("src/data/styles")
 local SettingsOptions = {}
 
 SettingsOptions.INTRO = "Changes save straight away."
-SettingsOptions.MILESTONES_HEADING = "Milestones"
 SettingsOptions.BORDER_HEADING = "Border"
-SettingsOptions.SAMPLE = "Sample"
 SettingsOptions.CUSTOM_COLOUR = "custom"
 
----@type MilestoneRow[]
-SettingsOptions.MILESTONE_ROWS = {
+local MILESTONE_LABELS = {
     { milestone = "99", label = "Level 99" },
     { milestone = "110", label = "Level 110" },
     { milestone = "120", label = "Level 120" },
     { milestone = "150", label = "Level 150 (Invention)" },
     { milestone = "200m", label = "200m XP" },
+}
+
+---@type ColourRow[]
+local milestoneRows = {}
+---@type ColourRow[]
+local ombreRows = {}
+for _, entry in ipairs(MILESTONE_LABELS) do
+    local milestone, label = entry.milestone, entry.label
+    table.insert(milestoneRows, {
+        label = label,
+        milestone = milestone,
+        colourSettings = { "milestoneColours" },
+        switch = "milestonesShown",
+    })
+    table.insert(ombreRows, {
+        label = label,
+        milestone = milestone,
+        colourSettings = { "ombreStartColours", "ombreEndColours" },
+    })
+end
+
+---@type ColourSection[] the colour sections, in order, above the Border heading
+SettingsOptions.COLOUR_SECTIONS = {
+    { heading = "Milestones", rows = milestoneRows },
+    { heading = "Ombre colours", rows = ombreRows },
 }
 
 ---@type Choice[] each named colour as 0xRRGGBB, then Custom
@@ -66,6 +94,15 @@ SettingsOptions.BORDER_ROWS = {
             { label = "0 pixels, on the edge", value = 0 },
             { label = "1 pixel in", value = 1 },
             { label = "2 pixels in", value = 2 },
+        },
+    },
+    {
+        label = "Thickness",
+        setting = "borderThickness",
+        choices = {
+            { label = "1 pixel", value = 1 },
+            { label = "2 pixels", value = 2 },
+            { label = "3 pixels", value = 3 },
         },
     },
 }

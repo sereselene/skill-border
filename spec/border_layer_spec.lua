@@ -1,6 +1,5 @@
 local BorderLayer = require("src/ui/border_layer")
 local FakeClient = require("spec/support/fake_client")
-local Paint = require("src/core/paint")
 local SavedSettings = require("src/core/saved_settings")
 
 describe("border layer", function()
@@ -99,56 +98,128 @@ describe("border layer", function()
         }, outlines())
     end)
 
-    it("draws Ombre as side strips in its end shades and gradient edges that meet", function()
-        settings.style = "ombre"
-        milestones = { [0] = "120" }
-        BorderLayer.Update(milestones, settings)
-        local colours = Paint.ForMilestone("120", settings).colours
-        assert.are.same({}, outlines())
-        assert.are.same({
-            { 0, 1, 1, 25, colours[1] },
-            { 59, 1, 1, 25, colours[3] },
-        }, rectangles())
-        assert.are.same({
-            { 0, 0, 30, 1, colours[1], colours[2] },
-            { 30, 0, 30, 1, colours[2], colours[3] },
-            { 0, 26, 30, 1, colours[1], colours[2] },
-            { 30, 26, 30, 1, colours[2], colours[3] },
-        }, gradients())
-    end)
+    it(
+        "draws Ombre as side strips in its start and end colours, with gradient edges between",
+        function()
+            settings.style = "ombre"
+            settings.ombreStartColours["120"] = 0x112233
+            settings.ombreEndColours["120"] = 0x445566
+            milestones = { [0] = "120" }
+            BorderLayer.Update(milestones, settings)
+            assert.are.same({}, outlines())
+            assert.are.same({
+                { 0, 1, 1, 25, 0x112233ff },
+                { 59, 1, 1, 25, 0x445566ff },
+            }, rectangles())
+            assert.are.same({
+                { 0, 0, 60, 1, 0x112233ff, 0x445566ff },
+                { 0, 26, 60, 1, 0x112233ff, 0x445566ff },
+            }, gradients())
+        end
+    )
 
-    it("splits each edge into four meeting segments for Ombre's five shades at 200m", function()
+    it("splits each edge into two meeting segments for 200m's start, end and start", function()
         settings.style = "ombre"
+        settings.ombreStartColours["200m"] = 0x112233
+        settings.ombreEndColours["200m"] = 0x445566
         milestones = { [0] = "200m" }
         BorderLayer.Update(milestones, settings)
-        local colours = Paint.ForMilestone("200m", settings).colours
-        local drawn = gradients()
-        assert.are.equal(8, #drawn)
-        for index, gradient in ipairs(drawn) do
-            local segment = (index - 1) % 4 + 1
-            local edge = index <= 4 and 0 or 26
-            assert.are.same(
-                { (segment - 1) * 15, edge, 15, 1, colours[segment], colours[segment + 1] },
-                gradient
-            )
-        end
+        assert.are.same({
+            { 0, 1, 1, 25, 0x112233ff },
+            { 59, 1, 1, 25, 0x112233ff },
+        }, rectangles())
+        assert.are.same({
+            { 0, 0, 30, 1, 0x112233ff, 0x445566ff },
+            { 30, 0, 30, 1, 0x445566ff, 0x112233ff },
+            { 0, 26, 30, 1, 0x112233ff, 0x445566ff },
+            { 30, 26, 30, 1, 0x445566ff, 0x112233ff },
+        }, gradients())
     end)
 
     it("moves Ombre's strips and edges in at inset 2", function()
         settings.style = "ombre"
         settings.borderInset = 2
+        settings.ombreStartColours["120"] = 0x112233
+        settings.ombreEndColours["120"] = 0x445566
         milestones = { [0] = "120" }
         BorderLayer.Update(milestones, settings)
-        local colours = Paint.ForMilestone("120", settings).colours
         assert.are.same({
-            { 2, 3, 1, 21, colours[1] },
-            { 57, 3, 1, 21, colours[3] },
+            { 2, 3, 1, 21, 0x112233ff },
+            { 57, 3, 1, 21, 0x445566ff },
         }, rectangles())
         assert.are.same({
-            { 2, 2, 28, 1, colours[1], colours[2] },
-            { 30, 2, 28, 1, colours[2], colours[3] },
-            { 2, 24, 28, 1, colours[1], colours[2] },
-            { 30, 24, 28, 1, colours[2], colours[3] },
+            { 2, 2, 56, 1, 0x112233ff, 0x445566ff },
+            { 2, 24, 56, 1, 0x112233ff, 0x445566ff },
+        }, gradients())
+    end)
+
+    it("draws Original 3 thick, growing inward from a 1 pixel border's outer edge", function()
+        settings.borderThickness = 3
+        milestones = { [0] = "99" }
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({ { 0, 0, 60, 27, 3, 0xa7b0baff } }, outlines())
+    end)
+
+    it("draws Ombre's strips 3 thick, still meeting with no gap or overlap", function()
+        settings.style = "ombre"
+        settings.borderThickness = 3
+        settings.ombreStartColours["200m"] = 0x112233
+        settings.ombreEndColours["200m"] = 0x445566
+        milestones = { [0] = "200m" }
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({
+            { 0, 3, 3, 21, 0x112233ff },
+            { 57, 3, 3, 21, 0x112233ff },
+        }, rectangles())
+        assert.are.same({
+            { 0, 0, 30, 3, 0x112233ff, 0x445566ff },
+            { 30, 0, 30, 3, 0x445566ff, 0x112233ff },
+            { 0, 24, 30, 3, 0x112233ff, 0x445566ff },
+            { 30, 24, 30, 3, 0x445566ff, 0x112233ff },
+        }, gradients())
+    end)
+
+    it("starts Glow's lines just inside a 3 thick border", function()
+        settings.style = "glow"
+        settings.borderThickness = 3
+        milestones = { [0] = "200m" }
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({
+            { 0, 0, 60, 27, 3, 0x3c8de0ff },
+            { 3, 3, 54, 21, 1, 0x3c8de099 },
+            { 4, 4, 52, 19, 1, 0x3c8de07c },
+            { 5, 5, 50, 17, 1, 0x3c8de060 },
+            { 6, 6, 48, 15, 1, 0x3c8de043 },
+            { 7, 7, 46, 13, 1, 0x3c8de026 },
+        }, outlines())
+    end)
+
+    it("moves every style in at inset 2 with thickness 3", function()
+        settings.borderInset = 2
+        settings.borderThickness = 3
+        settings.ombreStartColours["110"] = 0x112233
+        settings.ombreEndColours["110"] = 0x445566
+        milestones = { [0] = "110" }
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({ { 2, 2, 56, 23, 3, 0xc27a3fff } }, outlines())
+        settings.style = "glow"
+        BorderLayer.MarkChanged()
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({
+            { 2, 2, 56, 23, 3, 0xc27a3fff },
+            { 5, 5, 50, 17, 1, 0xc27a3f99 },
+            { 6, 6, 48, 15, 1, 0xc27a3f26 },
+        }, outlines())
+        settings.style = "ombre"
+        BorderLayer.MarkChanged()
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({
+            { 2, 5, 3, 17, 0x112233ff },
+            { 55, 5, 3, 17, 0x445566ff },
+        }, rectangles())
+        assert.are.same({
+            { 2, 2, 56, 3, 0x112233ff, 0x445566ff },
+            { 2, 22, 56, 3, 0x112233ff, 0x445566ff },
         }, gradients())
     end)
 

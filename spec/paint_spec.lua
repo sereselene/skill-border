@@ -5,12 +5,6 @@ local SavedSettings = require("src/core/saved_settings")
 describe("paint", function()
     local settings
 
-    ---@param packed integer
-    ---@return integer brightness its red, green and blue added together
-    local function brightness(packed)
-        return ((packed >> 24) & 0xFF) + ((packed >> 16) & 0xFF) + ((packed >> 8) & 0xFF)
-    end
-
     before_each(function()
         FakeClient.InstallDatabase()
         settings = SavedSettings.Load()
@@ -20,18 +14,20 @@ describe("paint", function()
 
     it("paints Original as a solid border in the milestone colour, with its sparkle", function()
         assert.are.same(
-            { fill = "solid", colours = { 0xd4a93cff }, icon = "sparkle", inset = 0 },
+            { fill = "solid", colours = { 0xd4a93cff }, icon = "sparkle", inset = 0, thickness = 1 },
             Paint.ForMilestone("120", settings)
         )
         assert.are.same({ 0x9b6bd6ff }, Paint.ForMilestone("150", settings).colours)
     end)
 
-    it("follows the colour and inset the player chose", function()
+    it("follows the colour, inset and thickness the player chose", function()
         settings.milestoneColours["99"] = 0x112233
         settings.borderInset = 2
+        settings.borderThickness = 3
         local paint = Paint.ForMilestone("99", settings)
         assert.are.same({ 0x112233ff }, paint.colours)
         assert.are.equal(2, paint.inset)
+        assert.are.equal(3, paint.thickness)
     end)
 
     it("gives Original no glow, and Glow a glow in the milestone colour that grows", function()
@@ -44,30 +40,37 @@ describe("paint", function()
         assert.is_nil(Paint.ForMilestone("200m", settings).icon)
     end)
 
-    it("shades Ombre from the player's milestone colour, darkest on the left", function()
-        settings.style = "ombre"
-        settings.milestoneColours["99"] = 0x3c8de0
-        local paint = Paint.ForMilestone("99", settings)
-        local colours = paint.colours
-        assert.are.equal("gradient", paint.fill)
-        assert.are.equal(3, #colours)
-        assert.are.equal(0x3c8de0ff, colours[2])
-        assert.is_true(brightness(colours[1]) < brightness(colours[2]))
-        assert.is_true(brightness(colours[2]) < brightness(colours[3]))
-        assert.is_nil(paint.glow)
-        assert.is_nil(paint.icon)
-    end)
+    it(
+        "runs Ombre from the saved start colour to the saved end colour, and back at 200m",
+        function()
+            settings.style = "ombre"
+            settings.ombreStartColours["120"] = 0x112233
+            settings.ombreEndColours["120"] = 0x445566
+            settings.ombreStartColours["200m"] = 0x778899
+            settings.ombreEndColours["200m"] = 0xaabbcc
+            local paint = Paint.ForMilestone("120", settings)
+            assert.are.equal("gradient", paint.fill)
+            assert.are.same({ 0x112233ff, 0x445566ff }, paint.colours)
+            assert.is_nil(paint.glow)
+            assert.is_nil(paint.icon)
+            assert.are.same(
+                { 0x778899ff, 0xaabbccff, 0x778899ff },
+                Paint.ForMilestone("200m", settings).colours
+            )
+        end
+    )
 
-    it("gives Ombre five shades at 200m, lightest in the middle and darkest at each end", function()
+    it("keeps Ombre's colours and the milestone colours apart", function()
         settings.style = "ombre"
-        settings.milestoneColours["200m"] = 0x5cc25c
-        local colours = Paint.ForMilestone("200m", settings).colours
-        assert.are.equal(5, #colours)
-        assert.are.equal(0x5cc25cff, colours[2])
-        assert.are.equal(0x5cc25cff, colours[4])
-        assert.is_true(brightness(colours[1]) < brightness(colours[2]))
-        assert.is_true(brightness(colours[3]) > brightness(colours[4]))
-        assert.is_true(brightness(colours[5]) < brightness(colours[4]))
+        local ombre = Paint.ForMilestone("120", settings).colours
+        settings.milestoneColours["120"] = 0x123456
+        assert.are.same(ombre, Paint.ForMilestone("120", settings).colours)
+        settings.ombreStartColours["120"] = 0x654321
+        settings.ombreEndColours["120"] = 0x111111
+        for _, style in ipairs({ "solid", "glow" }) do
+            settings.style = style
+            assert.are.same({ 0x123456ff }, Paint.ForMilestone("120", settings).colours)
+        end
     end)
 
     it("draws nothing below 99, or at a milestone switched off, in any style", function()

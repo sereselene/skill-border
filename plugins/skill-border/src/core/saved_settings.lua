@@ -8,8 +8,11 @@ local Safe = require("src/core/safe")
 ---@class Settings
 ---@field style string
 ---@field milestoneColours table<MilestoneId, integer> 0xRRGGBB
+---@field ombreStartColours table<MilestoneId, integer> 0xRRGGBB, Ombre's left end
+---@field ombreEndColours table<MilestoneId, integer> 0xRRGGBB, Ombre's right end
 ---@field milestonesShown table<MilestoneId, boolean>
 ---@field borderInset integer pixels
+---@field borderThickness integer pixels
 ---@field iconSet string
 
 local SavedSettings = {}
