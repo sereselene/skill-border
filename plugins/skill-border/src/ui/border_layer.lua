@@ -63,7 +63,7 @@ end
 
 ---@param canvas LayerCanvas|nil
 local function destroy(canvas)
-    if exists(canvas) then
+    if canvas ~= nil and exists(canvas) then
         canvas.component:Destroy()
     end
 end
@@ -129,10 +129,10 @@ local function draw(grid, milestoneBySkillId, settings)
     local origin = grid.xyGlobal
     local animatedTiles = {}
     for skillId, skill in pairs(Skills.BY_SKILL_ID) do
-        local paint = Paint.ForMilestone(milestoneBySkillId[skillId], settings)
+        local paint = Paint.ForMilestone(milestoneBySkillId[skillId], settings, skill.category)
         local tile = paint
             and ui.Interfaces:GetComponent(SKILLS_TAB, TILE_GRID, TILE_CATEGORY, skill.tileId)
-        if tile then
+        if paint and tile then
             local position = tile.xyGlobal
             local left, top = position.x - origin.x, position.y - origin.y
             if paint.animation then
@@ -142,8 +142,6 @@ local function draw(grid, milestoneBySkillId, settings)
                     width = tile.width,
                     height = tile.height,
                     paint = paint,
-                    start = paint.colours[1],
-                    finish = paint.colours[2],
                 })
             else
                 TileDrawing.Draw(canvas, left, top, tile, paint)

@@ -1,12 +1,13 @@
 local Milestones = require("src/core/milestones")
 local Skills = require("src/data/skills")
+local XpTable = require("src/data/xp_table")
 
 describe("milestones", function()
     local attack = Skills.BY_SKILL_ID[0]
     local invention = Skills.BY_SKILL_ID[26]
 
     ---@param skill Skill
-    ---@param thresholds MilestoneThreshold[] lowest first
+    ---@param thresholds { milestone: MilestoneId, experience: integer }[] lowest first
     local function assertThresholds(skill, thresholds)
         local previous = nil
         for _, threshold in ipairs(thresholds) do
@@ -34,6 +35,18 @@ describe("milestones", function()
             { milestone = "150", experience = 194927409 },
             { milestone = "200m", experience = 200000000 },
         })
+    end)
+
+    it("starts each milestone in the list at its XP on both curves", function()
+        for curve, skill in pairs({ standard = attack, elite = invention }) do
+            local thresholds = {}
+            for _, row in ipairs(XpTable.MILESTONES) do
+                if row[curve] ~= nil then
+                    table.insert(thresholds, { milestone = row.milestone, experience = row[curve] })
+                end
+            end
+            assertThresholds(skill, thresholds)
+        end
     end)
 
     it("never gives 150 to a standard skill", function()

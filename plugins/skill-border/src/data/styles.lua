@@ -4,10 +4,14 @@ Every border style as data: the name players see, and the look at each milestone
 
 ---@alias FillKind "solid"|"gradient"
 ---@alias AnimationKind "pulse"|"flow"
----@alias ColourSource "milestoneColours"|"ombreStartColours"|"ombreEndColours"
+---@alias ColourSource "milestoneColours"|"ombreStartColours"|"ombreEndColours"|"categoryColours"
 
 ---@class ColourRef
----@field from ColourSource the setting the colour comes from, read for the milestone
+---@field from ColourSource|nil the setting the colour comes from, nil for a fixed colour
+---@field byCategory boolean|nil read the setting for the skill's category, not the milestone
+---@field rgb integer|nil the fixed 0xRRGGBB colour, when from is nil
+---@field towards integer|nil 0xRRGGBB to blend the colour towards, nil to leave it
+---@field amount number|nil how far to blend it, from 0 to 1
 
 ---@class GlowLook
 ---@field colour ColourRef
@@ -17,7 +21,6 @@ Every border style as data: the name players see, and the look at each milestone
 ---@field fill FillKind
 ---@field colours ColourRef[] one for a solid fill, two or more from left to right for a gradient
 ---@field glow GlowLook|nil
----@field icon string|nil the icon shown when icons match the style
 
 ---@class Style
 ---@field name string the name players see
@@ -32,7 +35,23 @@ local OMBRE_END = { from = "ombreEndColours" }
 
 local OMBRE_LOOK = { fill = "gradient", colours = { OMBRE_START, OMBRE_END } }
 
-local ORIGINAL_LOOK = { fill = "solid", colours = { MILESTONE_COLOUR }, icon = "sparkle" }
+local ORIGINAL_LOOK = { fill = "solid", colours = { MILESTONE_COLOUR } }
+
+local WHITE = 0xffffff
+local BLACK = 0x000000
+local CATEGORY_COLOUR = { from = "categoryColours", byCategory = true }
+local CATEGORY_LIGHTER =
+    { from = "categoryColours", byCategory = true, towards = WHITE, amount = 0.45 }
+local RAINBOW_RED = { rgb = 0xff3b3b }
+local RAINBOW = {
+    RAINBOW_RED,
+    { rgb = 0xff9f1c },
+    { rgb = 0xffe23b },
+    { rgb = 0x3ddc5a },
+    { rgb = 0x3b8bff },
+    { rgb = 0xa45bff },
+    RAINBOW_RED,
+}
 
 ---@param strength integer
 ---@return MilestoneLook look a solid border with a glow of that strength, in the milestone colour
@@ -76,6 +95,31 @@ Styles.BY_ID = {
             ["120"] = OMBRE_LOOK,
             ["150"] = OMBRE_LOOK,
             ["200m"] = { fill = "gradient", colours = { OMBRE_START, OMBRE_END, OMBRE_START } },
+        },
+    },
+    category = {
+        name = "Rainbow by category",
+        animation = "flow",
+        milestones = {
+            ["99"] = { fill = "solid", colours = { CATEGORY_COLOUR } },
+            ["110"] = { fill = "gradient", colours = { CATEGORY_COLOUR, CATEGORY_LIGHTER } },
+            ["120"] = {
+                fill = "gradient",
+                colours = { CATEGORY_COLOUR, CATEGORY_LIGHTER, { rgb = WHITE } },
+            },
+            ["150"] = {
+                fill = "gradient",
+                colours = {
+                    { from = "categoryColours", byCategory = true, towards = BLACK, amount = 0.35 },
+                    CATEGORY_COLOUR,
+                    { from = "categoryColours", byCategory = true, towards = WHITE, amount = 0.55 },
+                },
+            },
+            ["200m"] = {
+                fill = "gradient",
+                colours = RAINBOW,
+                glow = { colour = CATEGORY_COLOUR, strength = 3 },
+            },
         },
     },
 }

@@ -2,19 +2,19 @@
 Loads and saves the settings in PersistentDB, using the default for any saved value that is missing or invalid.
 ]]
 
-local Defaults = require("src/data/defaults")
 local Safe = require("src/core/safe")
+local SettingDefinitions = require("src/data/setting_definitions")
 
 ---@class Settings
 ---@field style string
 ---@field milestoneColours table<MilestoneId, integer> 0xRRGGBB
 ---@field ombreStartColours table<MilestoneId, integer> 0xRRGGBB, Ombre's left end
 ---@field ombreEndColours table<MilestoneId, integer> 0xRRGGBB, Ombre's right end
+---@field categoryColours table<CategoryId, integer> 0xRRGGBB, for Rainbow by category
 ---@field milestonesShown table<MilestoneId, boolean>
 ---@field borderInset integer pixels
 ---@field borderThickness integer pixels
 ---@field animation string "off", "milestone200m" or "everyMilestone"
----@field iconSet string
 
 local SavedSettings = {}
 
@@ -88,7 +88,7 @@ end
 ---@return Settings settings every setting, each one valid
 function SavedSettings.Load()
     local settings = {}
-    for name, definition in pairs(Defaults.SETTINGS) do
+    for name, definition in pairs(SettingDefinitions.SETTINGS) do
         if type(definition.default) == "table" then
             settings[name] = {}
             for entry, default in pairs(definition.default) do
@@ -107,7 +107,7 @@ end
 ---@param entry string|nil the entry, such as "99", for a setting with one value per entry
 ---@return boolean accepted false when the setting or entry doesn't exist or the value isn't valid
 function SavedSettings.Set(settings, name, value, entry)
-    local definition = Defaults.SETTINGS[name]
+    local definition = SettingDefinitions.SETTINGS[name]
     if definition == nil or (type(definition.default) == "table") ~= (entry ~= nil) then
         return false
     end

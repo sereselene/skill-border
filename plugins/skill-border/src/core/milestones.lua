@@ -10,13 +10,13 @@ local Milestones = {}
 ---@param experience integer
 ---@return MilestoneId|nil milestone nil below the skill's first milestone
 function Milestones.Reached(skill, experience)
-    local curve = skill.category == "elite" and XpTable.ELITE or XpTable.STANDARD
+    local curve = skill.category == "elite" and "elite" or "standard"
     local reached = nil
-    for _, threshold in ipairs(curve) do
-        if experience < threshold.experience then
-            break
+    for _, row in ipairs(XpTable.MILESTONES) do
+        local threshold = row[curve]
+        if threshold ~= nil and experience >= threshold then
+            reached = row.milestone
         end
-        reached = threshold.milestone
     end
     return reached
 end

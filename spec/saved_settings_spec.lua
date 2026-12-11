@@ -1,5 +1,6 @@
 local FakeClient = require("spec/support/fake_client")
 local SavedSettings = require("src/core/saved_settings")
+local match = require("luassert.match")
 
 describe("saved settings", function()
     after_each(FakeClient.RemoveAll)
@@ -10,7 +11,6 @@ describe("saved settings", function()
         assert.are.equal("solid", settings.style)
         assert.is_true(settings.milestonesShown["200m"])
         assert.are.equal(0, settings.borderInset)
-        assert.are.equal("style", settings.iconSet)
     end)
 
     it("keeps valid saved values, with 1 and 0 for switches", function()
@@ -21,7 +21,6 @@ describe("saved settings", function()
             skill_border_border_inset = { value = 2.0 },
             skill_border_border_thickness = { value = 3 },
             skill_border_ombre_end_colour_200m = { value = 0x654321 },
-            skill_border_icon_set = { value = "none" },
         })
         local settings = SavedSettings.Load()
         assert.are.equal(0x123456, settings.milestoneColours["99"])
@@ -31,7 +30,6 @@ describe("saved settings", function()
         assert.are.equal(2, settings.borderInset)
         assert.are.equal(3, settings.borderThickness)
         assert.are.equal(0x654321, settings.ombreEndColours["200m"])
-        assert.are.equal("none", settings.iconSet)
     end)
 
     it("puts back the default for each bad value on its own", function()
@@ -43,7 +41,7 @@ describe("saved settings", function()
             skill_border_milestone_shown_99 = { value = 2 },
             skill_border_milestone_shown_110 = { value = "yes" },
             skill_border_border_inset = { value = 0.5 },
-            skill_border_icon_set = "none",
+            skill_border_animation = "off",
         })
         local settings = SavedSettings.Load()
         assert.are.equal("solid", settings.style)
@@ -53,7 +51,7 @@ describe("saved settings", function()
         assert.is_true(settings.milestonesShown["99"])
         assert.is_true(settings.milestonesShown["110"])
         assert.are.equal(0, settings.borderInset)
-        assert.are.equal("style", settings.iconSet)
+        assert.are.equal("milestone200m", settings.animation)
     end)
 
     it("refuses an inset outside 0 to 2", function()
@@ -69,7 +67,12 @@ describe("saved settings", function()
     end)
 
     it("starts from the defaults when the database fails", function()
+        stub(_G, "print")
+        finally(function()
+            _G.print:revert()
+        end)
         assert.are.equal("solid", SavedSettings.Load().style)
+        assert.stub(_G.print).was_called_with(match.matches("global .PersistentDB."))
     end)
 
     it("saves an accepted value under its own key, with switches as 1 or 0", function()

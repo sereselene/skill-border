@@ -32,10 +32,10 @@ end
 function FakeClient.InstallDatabase(records)
     local held = records or {}
     _G.PersistentDB = {
-        GetStructuredData = function(_, key)
+        GetStructuredData = function(_database, key)
             return held[key]
         end,
-        SetStructuredData = function(_, key, value)
+        SetStructuredData = function(_database, key, value)
             held[key] = value
         end,
     }
@@ -48,10 +48,10 @@ function FakeClient.InstallEvents()
     _G.Event = setmetatable({}, {
         __index = function(_, eventName)
             return {
-                Subscribe = function(_, handler)
+                Subscribe = function(_subscriptionName, handler)
                     handlers[eventName] = handler
                 end,
-                Unsubscribe = function()
+                Unsubscribe = function(_subscriptionName)
                     handlers[eventName] = nil
                 end,
             }
@@ -64,7 +64,6 @@ end
 ---@field staticID integer
 ---@field categoryID integer
 ---@field dynamicID integer
----@field outlines table[] each outline since the last clear, as its AddOutline arguments
 ---@field rectangles table[] each filled rectangle since the last clear, as its AddRectangle arguments
 ---@field gradients table[] each gradient since the last clear, as its AddGradientH arguments
 ---@field draws integer how many times it was cleared to draw again
@@ -79,24 +78,21 @@ end
 ---@field canvases FakeCanvas[] every canvas created, oldest first
 
 local CANVAS_METHODS = {
-    SetPos = function() end,
+    SetPos = function(_canvas, _x, _y) end,
     SetSize = function(canvas, width, height)
         canvas.size = { width, height }
     end,
     Clear = function(canvas)
-        canvas.outlines, canvas.rectangles, canvas.gradients = {}, {}, {}
+        canvas.rectangles, canvas.gradients = {}, {}
         canvas.draws = canvas.draws + 1
     end,
-    AddOutline = function(canvas, ...)
-        table.insert(canvas.outlines, { ... })
+    AddRectangle = function(canvas, x, y, width, height, colour)
+        table.insert(canvas.rectangles, { x, y, width, height, colour })
     end,
-    AddRectangle = function(canvas, ...)
-        table.insert(canvas.rectangles, { ... })
+    AddGradientH = function(canvas, x, y, width, height, startColour, endColour)
+        table.insert(canvas.gradients, { x, y, width, height, startColour, endColour })
     end,
-    AddGradientH = function(canvas, ...)
-        table.insert(canvas.gradients, { ... })
-    end,
-    MoveToFront = function() end,
+    MoveToFront = function(_canvas) end,
     Destroy = function(canvas)
         canvas.destroyed = true
     end,
@@ -139,10 +135,10 @@ function FakeClient.InstallSkillsTab()
     _G.ui = {
         Canvas = "Canvas",
         Interfaces = {
-            GetInterface = function(_, interfaceId)
+            GetInterface = function(_interfaces, interfaceId)
                 return tab.loaded and interfaceId == 1466 and {} or nil
             end,
-            GetComponent = function(_, interfaceId, staticId, categoryId, dynamicId)
+            GetComponent = function(_interfaces, interfaceId, staticId, categoryId, dynamicId)
                 if not tab.loaded or interfaceId ~= 1466 then
                     return nil
                 end
@@ -156,13 +152,12 @@ function FakeClient.InstallSkillsTab()
         },
     }
     _G.prettyui = {
-        NewComponent = function(componentType, parent)
+        NewComponent = function(componentType, parent, _componentIds)
             assert(componentType == "Canvas" and parent == tabParent)
             local canvas = setmetatable({
                 staticID = 1,
                 categoryID = 1,
                 dynamicID = #tab.canvases + 1,
-                outlines = {},
                 rectangles = {},
                 gradients = {},
                 draws = 0,
@@ -183,8 +178,8 @@ end
 ---@field destroyed boolean
 
 local SETTINGS_VIEW_METHODS = {
-    AddTitle = function() end,
-    AddText = function() end,
+    AddTitle = function(_view, _text) end,
+    AddText = function(_view, _textOrOptions) end,
     AddCheckboxButton = function(view, choices, options)
         table.insert(view.checkboxes, { choices = choices, options = options })
     end,
@@ -231,7 +226,7 @@ function FakeClient.InstallSettingsView()
     _G.ui.SelectionChangeEvent = { DESELECTED = 0, SELECTED = 1 }
     _G.prettyui = _G.prettyui or {}
     _G.prettyui.SimpleView = {
-        new = function()
+        new = function(_parent, _options)
             local view = setmetatable({
                 checkboxes = {},
                 dropdowns = {},

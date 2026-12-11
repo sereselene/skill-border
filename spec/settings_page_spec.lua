@@ -68,7 +68,7 @@ describe("settings page", function()
             assert.are.equal(0xa7b0baff, view.pickers[1].value)
             assert.are.equal("Custom", shown(view.dropdowns[3]))
             assert.are.equal(0x123abcff, view.pickers[3].value)
-            assert.are.equal("0 pixels, on the edge", shown(view.dropdowns[17]))
+            assert.are.equal("0 pixels, on the edge", shown(view.dropdowns[22]))
         end
     )
 
@@ -121,7 +121,7 @@ describe("settings page", function()
     end)
 
     it("saves the inset picked", function()
-        pick(view.dropdowns[17], "2 pixels in")
+        pick(view.dropdowns[22], "2 pixels in")
         assert.are.same({ value = 2 }, held.skill_border_border_inset)
         assert.are.equal(2, settings.borderInset)
     end)
@@ -131,7 +131,7 @@ describe("settings page", function()
         package.loaded["src/data/settings_options"] = nil
         package.loaded["src/ui/settings_page"] = nil
         require("src/ui/settings_page").Open({ width = 400, height = 300 }, settings)
-        local dropdown = views[2].dropdowns[16]
+        local dropdown = views[2].dropdowns[21]
         local names, labels = {}, {}
         for _, style in pairs(Styles.BY_ID) do
             table.insert(names, style.name)
@@ -152,15 +152,28 @@ describe("settings page", function()
     end)
 
     it("saves the thickness picked", function()
-        pick(view.dropdowns[18], "3 pixels")
+        pick(view.dropdowns[23], "3 pixels")
         assert.are.same({ value = 3 }, held.skill_border_border_thickness)
         assert.are.equal(3, settings.borderThickness)
         assert.spy(BorderLayer.MarkChanged).was_called(1)
     end)
 
+    it("saves a category colour under its own key, and offers Rainbow by category", function()
+        pick(view.dropdowns[16], "Gold")
+        accept(view.pickers[20], 0xabcdefff)
+        assert.are.same({ value = 0xd4a93c }, held.skill_border_category_colour_combat)
+        assert.are.same({ value = 0xabcdef }, held.skill_border_category_colour_elite)
+        assert.are.equal(0xd4a93c, settings.categoryColours.combat)
+        assert.are.equal(0xabcdef, settings.categoryColours.elite)
+        assert.is_nil(held.skill_border_milestone_colour_99)
+        assert.spy(BorderLayer.MarkChanged).was_called(2)
+        pick(view.dropdowns[21], "Rainbow by category")
+        assert.are.same({ value = "category" }, held.skill_border_style)
+    end)
+
     it("saves the animation picked", function()
-        assert.are.equal("200m only", shown(view.dropdowns[19]))
-        pick(view.dropdowns[19], "Every milestone")
+        assert.are.equal("200m only", shown(view.dropdowns[24]))
+        pick(view.dropdowns[24], "Every milestone")
         assert.are.same({ value = "everyMilestone" }, held.skill_border_animation)
         assert.are.equal("everyMilestone", settings.animation)
         assert.spy(BorderLayer.MarkChanged).was_called(1)

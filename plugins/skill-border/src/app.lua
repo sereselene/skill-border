@@ -30,7 +30,7 @@ end
 ---@param experience integer|nil
 local function remember(skillId, experience)
     local skill = Skills.BY_SKILL_ID[skillId]
-    if skill == nil or experience == nil then
+    if skillId == nil or skill == nil or experience == nil then
         return
     end
     local milestone = Milestones.Reached(skill, experience)

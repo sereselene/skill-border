@@ -3,6 +3,7 @@ What the settings page shows: its text, its colour rows, the named colours and t
 ]]
 
 local Styles = require("src/data/styles")
+local XpTable = require("src/data/xp_table")
 
 ---@class Choice
 ---@field label string what the player sees
@@ -10,7 +11,7 @@ local Styles = require("src/data/styles")
 
 ---@class ColourRow
 ---@field label string
----@field milestone MilestoneId the entry its colours save
+---@field entry string the entry its colours save, a milestone or a category
 ---@field colourSettings string[] the colour settings it shows, left to right
 ---@field switch string|nil the switch setting shown as the row's checkbox, nil for a plain label
 
@@ -29,30 +30,50 @@ SettingsOptions.INTRO = "Changes save straight away."
 SettingsOptions.BORDER_HEADING = "Border"
 SettingsOptions.CUSTOM_COLOUR = "custom"
 
+---@type table<MilestoneId, string>
 local MILESTONE_LABELS = {
-    { milestone = "99", label = "Level 99" },
-    { milestone = "110", label = "Level 110" },
-    { milestone = "120", label = "Level 120" },
-    { milestone = "150", label = "Level 150 (Invention)" },
-    { milestone = "200m", label = "200m XP" },
+    ["99"] = "Level 99",
+    ["110"] = "Level 110",
+    ["120"] = "Level 120",
+    ["150"] = "Level 150 (Invention)",
+    ["200m"] = "200m XP",
 }
 
 ---@type ColourRow[]
 local milestoneRows = {}
 ---@type ColourRow[]
 local ombreRows = {}
-for _, entry in ipairs(MILESTONE_LABELS) do
-    local milestone, label = entry.milestone, entry.label
+for _, row in ipairs(XpTable.MILESTONES) do
+    local milestone = row.milestone
+    local label = MILESTONE_LABELS[milestone]
     table.insert(milestoneRows, {
         label = label,
-        milestone = milestone,
+        entry = milestone,
         colourSettings = { "milestoneColours" },
         switch = "milestonesShown",
     })
     table.insert(ombreRows, {
         label = label,
-        milestone = milestone,
+        entry = milestone,
         colourSettings = { "ombreStartColours", "ombreEndColours" },
+    })
+end
+
+local CATEGORY_LABELS = {
+    { category = "combat", label = "Combat" },
+    { category = "gathering", label = "Gathering" },
+    { category = "artisan", label = "Artisan" },
+    { category = "support", label = "Support" },
+    { category = "elite", label = "Elite (Invention)" },
+}
+
+---@type ColourRow[]
+local categoryRows = {}
+for _, entry in ipairs(CATEGORY_LABELS) do
+    table.insert(categoryRows, {
+        label = entry.label,
+        entry = entry.category,
+        colourSettings = { "categoryColours" },
     })
 end
 
@@ -60,6 +81,7 @@ end
 SettingsOptions.COLOUR_SECTIONS = {
     { heading = "Milestones", rows = milestoneRows },
     { heading = "Ombre colours", rows = ombreRows },
+    { heading = "Category colours", rows = categoryRows },
 }
 
 ---@type Choice[] each named colour as 0xRRGGBB, then Custom

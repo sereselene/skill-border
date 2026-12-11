@@ -1,5 +1,6 @@
 local App = require("src/app")
 local FakeClient = require("spec/support/fake_client")
+local match = require("luassert.match")
 
 describe("app", function()
     local player
@@ -10,15 +11,18 @@ describe("app", function()
             FakeClient.InstallPlayer({ [0] = 200000000, [14] = 13034431, [26] = 194927409 }, true)
         FakeClient.InstallDatabase()
         handlers = FakeClient.InstallEvents()
+        stub(_G, "print")
     end)
 
     after_each(function()
         App.Shutdown()
         FakeClient.RemoveAll()
+        _G.print:revert()
     end)
 
-    it("reads every skill's milestone on setup", function()
+    it("reads every skill's milestone on setup, with the Skills tab left out", function()
         App.Setup()
+        assert.stub(_G.print).was_called_with(match.matches("global .ui."))
         assert.are.equal("200m", App.Milestone(0))
         assert.are.equal("99", App.Milestone(14))
         assert.are.equal("150", App.Milestone(26))
@@ -37,6 +41,7 @@ describe("app", function()
         handlers.SkillTransmit({ skill = 0, newXP = -1 })
         handlers.SkillTransmit(nil)
         assert.are.equal("200m", App.Milestone(0))
+        assert.stub(_G.print).was_called_with(match.matches("local .event."))
     end)
 
     it("reads every skill once the player logs in, when loaded with no player", function()
@@ -68,12 +73,12 @@ describe("app", function()
             handlers.SkillTransmit({ skill = 8, newXP = 13034431 })
             handlers.Logic()
             local woodcutting = nil
-            for _, outline in ipairs(tab.canvases[1].outlines) do
-                if outline[1] == 120 and outline[2] == 135 then
-                    woodcutting = outline
+            for _, strip in ipairs(tab.canvases[1].rectangles) do
+                if strip[1] == 120 and strip[2] == 135 then
+                    woodcutting = strip
                 end
             end
-            assert.are.same({ 120, 135, 60, 27, 1, 0xa7b0baff }, woodcutting)
+            assert.are.same({ 120, 135, 60, 1, 0xa7b0baff }, woodcutting)
             App.Shutdown()
             assert.is_true(tab.canvases[1].destroyed)
         end
@@ -98,7 +103,7 @@ describe("app", function()
                 end
             end
             handlers.Logic()
-            assert.are.equal(0xd4a93cff, tab.canvases[1].outlines[1][6])
+            assert.are.equal(0xd4a93cff, tab.canvases[1].rectangles[1][5])
             App.Shutdown()
             assert.is_true(views[1].destroyed)
         end

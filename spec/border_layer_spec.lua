@@ -17,24 +17,38 @@ describe("border layer", function()
         return tab.canvases[#tab.canvases]
     end
 
-    ---@param canvas table|nil the newest main canvas when nil
-    ---@return table[] outlines the canvas's outlines, left to right
-    local function outlines(canvas)
-        local drawn = (canvas or mainCanvas()).outlines
+    ---@param drawn table[] rectangles, each as its AddRectangle arguments
+    ---@return table[] drawn the same rectangles, left to right, then top to bottom
+    local function byPlace(drawn)
         table.sort(drawn, function(first, second)
-            return first[1] < second[1]
+            return first[1] < second[1] or (first[1] == second[1] and first[2] < second[2])
         end)
         return drawn
     end
 
     ---@param canvas table|nil the newest main canvas when nil
-    ---@return table[] rectangles the canvas's filled rectangles, left to right
+    ---@return table[] rectangles the canvas's filled rectangles, sorted by place
     local function rectangles(canvas)
-        local drawn = (canvas or mainCanvas()).rectangles
-        table.sort(drawn, function(first, second)
-            return first[1] < second[1]
-        end)
-        return drawn
+        return byPlace((canvas or mainCanvas()).rectangles)
+    end
+
+    ---@param frames table[] each as { x, y, width, height, thickness, colour }
+    ---@param others table[]|nil other rectangles expected too
+    ---@return table[] strips each frame's top and bottom at full width and its sides between, with the others, sorted by place
+    local function strips(frames, others)
+        local expected = table.move(others or {}, 1, #(others or {}), 1, {})
+        for _, frame in ipairs(frames) do
+            local x, y, width, height, thickness, colour = table.unpack(frame)
+            local sideHeight = height - thickness * 2
+            table.insert(expected, { x, y, width, thickness, colour })
+            table.insert(expected, { x, y + height - thickness, width, thickness, colour })
+            table.insert(expected, { x, y + thickness, thickness, sideHeight, colour })
+            table.insert(
+                expected,
+                { x + width - thickness, y + thickness, thickness, sideHeight, colour }
+            )
+        end
+        return byPlace(expected)
     end
 
     ---@param canvas table|nil the newest main canvas when nil
@@ -76,47 +90,56 @@ describe("border layer", function()
         "draws a border on each skill at 99 or above, in its milestone colour, and none below",
         function()
             BorderLayer.Update(milestones, settings)
-            assert.are.same({
-                { 0, 0, 60, 27, 1, 0xa7b0baff },
-                { 120, 0, 60, 27, 1, 0x3c8de0ff },
-            }, outlines())
+            assert.are.same(
+                strips({
+                    { 0, 0, 60, 27, 1, 0xa7b0baff },
+                    { 120, 0, 60, 27, 1, 0x3c8de0ff },
+                }),
+                rectangles()
+            )
         end
     )
 
     it("draws no border for a switched off milestone or a tile it can't find", function()
         settings.milestonesShown["99"] = false
         BorderLayer.Update(milestones, settings)
-        assert.are.equal(1, #outlines())
+        assert.are.equal(4, #rectangles())
         tab.tiles[2] = nil
         BorderLayer.MarkChanged()
         BorderLayer.Update(milestones, settings)
-        assert.are.same({}, outlines())
+        assert.are.same({}, rectangles())
     end)
 
-    it("draws Glow as the border plus one fading outline a unit further in per strength", function()
+    it("draws Glow as the border plus one fading frame a unit further in per strength", function()
         settings.style = "glow"
         milestones = { [0] = "200m" }
         BorderLayer.Update(milestones, settings)
-        assert.are.same({
-            { 0, 0, 60, 27, 1, 0x3c8de0ff },
-            { 1, 1, 58, 25, 1, 0x3c8de099 },
-            { 2, 2, 56, 23, 1, 0x3c8de07c },
-            { 3, 3, 54, 21, 1, 0x3c8de060 },
-            { 4, 4, 52, 19, 1, 0x3c8de043 },
-            { 5, 5, 50, 17, 1, 0x3c8de026 },
-        }, outlines())
+        assert.are.same(
+            strips({
+                { 0, 0, 60, 27, 1, 0x3c8de0ff },
+                { 1, 1, 58, 25, 1, 0x3c8de099 },
+                { 2, 2, 56, 23, 1, 0x3c8de07c },
+                { 3, 3, 54, 21, 1, 0x3c8de060 },
+                { 4, 4, 52, 19, 1, 0x3c8de043 },
+                { 5, 5, 50, 17, 1, 0x3c8de026 },
+            }),
+            rectangles()
+        )
     end)
 
-    it("starts Glow's outlines inside the border at inset 2", function()
+    it("starts Glow's frames inside the border at inset 2", function()
         settings.style = "glow"
         settings.borderInset = 2
         milestones = { [0] = "110" }
         BorderLayer.Update(milestones, settings)
-        assert.are.same({
-            { 2, 2, 56, 23, 1, 0xc27a3fff },
-            { 3, 3, 54, 21, 1, 0xc27a3f99 },
-            { 4, 4, 52, 19, 1, 0xc27a3f26 },
-        }, outlines())
+        assert.are.same(
+            strips({
+                { 2, 2, 56, 23, 1, 0xc27a3fff },
+                { 3, 3, 54, 21, 1, 0xc27a3f99 },
+                { 4, 4, 52, 19, 1, 0xc27a3f26 },
+            }),
+            rectangles()
+        )
     end)
 
     it(
@@ -127,7 +150,6 @@ describe("border layer", function()
             settings.ombreEndColours["120"] = 0x445566
             milestones = { [0] = "120" }
             BorderLayer.Update(milestones, settings)
-            assert.are.same({}, outlines())
             assert.are.same({
                 { 0, 1, 1, 25, 0x112233ff },
                 { 59, 1, 1, 25, 0x445566ff },
@@ -178,7 +200,7 @@ describe("border layer", function()
         settings.borderThickness = 3
         milestones = { [0] = "99" }
         BorderLayer.Update(milestones, settings)
-        assert.are.same({ { 0, 0, 60, 27, 3, 0xa7b0baff } }, outlines())
+        assert.are.same(strips({ { 0, 0, 60, 27, 3, 0xa7b0baff } }), rectangles())
     end)
 
     it("draws Ombre's strips 3 thick, still meeting with no gap or overlap", function()
@@ -205,14 +227,17 @@ describe("border layer", function()
         settings.borderThickness = 3
         milestones = { [0] = "200m" }
         BorderLayer.Update(milestones, settings)
-        assert.are.same({
-            { 0, 0, 60, 27, 3, 0x3c8de0ff },
-            { 3, 3, 54, 21, 1, 0x3c8de099 },
-            { 4, 4, 52, 19, 1, 0x3c8de07c },
-            { 5, 5, 50, 17, 1, 0x3c8de060 },
-            { 6, 6, 48, 15, 1, 0x3c8de043 },
-            { 7, 7, 46, 13, 1, 0x3c8de026 },
-        }, outlines())
+        assert.are.same(
+            strips({
+                { 0, 0, 60, 27, 3, 0x3c8de0ff },
+                { 3, 3, 54, 21, 1, 0x3c8de099 },
+                { 4, 4, 52, 19, 1, 0x3c8de07c },
+                { 5, 5, 50, 17, 1, 0x3c8de060 },
+                { 6, 6, 48, 15, 1, 0x3c8de043 },
+                { 7, 7, 46, 13, 1, 0x3c8de026 },
+            }),
+            rectangles()
+        )
     end)
 
     it("moves every style in at inset 2 with thickness 3", function()
@@ -222,15 +247,18 @@ describe("border layer", function()
         settings.ombreEndColours["110"] = 0x445566
         milestones = { [0] = "110" }
         BorderLayer.Update(milestones, settings)
-        assert.are.same({ { 2, 2, 56, 23, 3, 0xc27a3fff } }, outlines())
+        assert.are.same(strips({ { 2, 2, 56, 23, 3, 0xc27a3fff } }), rectangles())
         settings.style = "glow"
         BorderLayer.MarkChanged()
         BorderLayer.Update(milestones, settings)
-        assert.are.same({
-            { 2, 2, 56, 23, 3, 0xc27a3fff },
-            { 5, 5, 50, 17, 1, 0xc27a3f99 },
-            { 6, 6, 48, 15, 1, 0xc27a3f26 },
-        }, outlines())
+        assert.are.same(
+            strips({
+                { 2, 2, 56, 23, 3, 0xc27a3fff },
+                { 5, 5, 50, 17, 1, 0xc27a3f99 },
+                { 6, 6, 48, 15, 1, 0xc27a3f26 },
+            }),
+            rectangles()
+        )
         settings.style = "ombre"
         BorderLayer.MarkChanged()
         BorderLayer.Update(milestones, settings)
@@ -251,8 +279,8 @@ describe("border layer", function()
             BorderLayer.MarkChanged()
             BorderLayer.Update(milestones, settings)
             assert.are.same(
-                { { inset, inset, 60 - inset * 2, 27 - inset * 2, 1, 0xa7b0baff } },
-                outlines()
+                strips({ { inset, inset, 60 - inset * 2, 27 - inset * 2, 1, 0xa7b0baff } }),
+                rectangles()
             )
         end
     end)
@@ -269,7 +297,7 @@ describe("border layer", function()
         BorderLayer.MarkChanged()
         BorderLayer.Update(milestones, settings)
         assert.are.equal(2, draws())
-        assert.are.equal(3, #outlines())
+        assert.are.equal(12, #rectangles())
     end)
 
     it("doesn't draw again when the tab moves, but does when it resizes or scrolls", function()
@@ -305,7 +333,7 @@ describe("border layer", function()
         tab.loaded = true
         BorderLayer.Update(milestones, settings)
         assert.are.equal(4, #tab.canvases)
-        assert.are.equal(2, #outlines())
+        assert.are.equal(8, #rectangles())
     end)
 
     it("destroys both canvases on shutdown, but not once the tab interface has gone", function()
@@ -320,21 +348,70 @@ describe("border layer", function()
         assert.is_false(tab.canvases[4].destroyed)
     end)
 
+    it("draws Rainbow by category as gradients, with its 200m glow inside the border", function()
+        settings.style = "category"
+        settings.categoryColours.combat = 0x204060
+        settings.categoryColours.gathering = 0x5cc25c
+        milestones = { [0] = "110", [14] = "200m" }
+        BorderLayer.Update(milestones, settings)
+        local drawn = gradients()
+        assert.are.same({ 0, 0, 60, 1, 0x204060ff, 0x8496a8ff }, drawn[1])
+        local rainbowTop = {}
+        for _, gradient in ipairs(drawn) do
+            if gradient[1] >= 120 and gradient[2] == 0 then
+                table.insert(rainbowTop, gradient)
+            end
+        end
+        assert.is_true(#rainbowTop > 2)
+        assert.are.equal(rainbowTop[1][5], rainbowTop[#rainbowTop][6])
+        assert.are.same(
+            strips({
+                { 121, 1, 58, 25, 1, 0x5cc25c99 },
+                { 122, 2, 56, 23, 1, 0x5cc25c60 },
+                { 123, 3, 54, 21, 1, 0x5cc25c26 },
+            }, {
+                { 0, 1, 1, 25, 0x204060ff },
+                { 59, 1, 1, 25, 0x8496a8ff },
+                { 120, 1, 1, 25, 0xff3b3bff },
+                { 179, 1, 1, 25, 0xff3b3bff },
+            }),
+            rectangles()
+        )
+    end)
+
+    it("flows the rainbow round the border and back to its first colour after 150 ticks", function()
+        settings.style = "category"
+        settings.animation = "milestone200m"
+        milestones = { [14] = "200m" }
+        BorderLayer.Update(milestones, settings)
+        local canvas = animationCanvas()
+        local first = gradients(canvas)[1][5]
+        local count = #canvas.gradients
+        tick(1)
+        assert.are_not.equal(first, gradients(canvas)[1][5])
+        tick(149)
+        assert.are.equal(first, gradients(canvas)[1][5])
+        assert.are.equal(count, #canvas.gradients)
+        assert.are.equal(3 * 4 + 2, #canvas.rectangles)
+    end)
+
     it(
         "draws an animated tile on the animation canvas only, and back on the main one when off",
         function()
             settings.style = "glow"
             settings.animation = "milestone200m"
             BorderLayer.Update(milestones, settings)
-            assert.are.equal(2, #outlines())
-            assert.are.equal(1, outlines()[2][1])
-            assert.are.equal(6, #outlines(animationCanvas()))
-            assert.are.equal(120, outlines(animationCanvas())[1][1])
+            assert.are.same(
+                strips({ { 0, 0, 60, 27, 1, 0xa7b0baff }, { 1, 1, 58, 25, 1, 0xa7b0ba99 } }),
+                rectangles()
+            )
+            assert.are.equal(6 * 4, #rectangles(animationCanvas()))
+            assert.are.equal(120, rectangles(animationCanvas())[1][1])
             settings.animation = "off"
             BorderLayer.MarkChanged()
             BorderLayer.Update(milestones, settings)
-            assert.are.equal(8, #outlines())
-            assert.are.same({}, outlines(animationCanvas()))
+            assert.are.equal(8 * 4, #rectangles())
+            assert.are.same({}, rectangles(animationCanvas()))
         end
     )
 
@@ -345,7 +422,7 @@ describe("border layer", function()
             settings.animation = "everyMilestone"
             BorderLayer.Update(milestones, settings)
             local canvas = animationCanvas()
-            local drawn = #canvas.outlines
+            local drawn = #canvas.rectangles
             local lowest, highest = 1, 0
             for written = 2, 101 do
                 tick(1)
@@ -354,7 +431,7 @@ describe("border layer", function()
                 highest = math.max(highest, canvas.alphas[written])
             end
             assert.are.equal(1, canvas.draws)
-            assert.are.equal(drawn, #canvas.outlines)
+            assert.are.equal(drawn, #canvas.rectangles)
             assert.are.equal(1, draws())
             assert.are.near(0.4, lowest, 0.0001)
             assert.are.near(1, highest, 0.0001)
@@ -381,6 +458,7 @@ describe("border layer", function()
             assert.are.equal(0x112233ff, gradients(canvas)[1][5])
             tick(1)
             assert.are_not.equal(0x112233ff, gradients(canvas)[1][5])
+            assert.are_not.equal(0x445566ff, gradients(canvas)[1][5])
             tick(74)
             assert.are.equal(0x445566ff, gradients(canvas)[1][5])
             tick(75)

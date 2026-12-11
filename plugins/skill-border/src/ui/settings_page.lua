@@ -16,7 +16,7 @@ local COLOUR_WIDTH = 110
 local CHOICE_WIDTH = 180
 
 local COLOUR_ENTRIES, COLOUR_BY_ID = Choices.Sorted(SettingsOptions.COLOUR_CHOICES)
-local CUSTOM_ID = Choices.IdFor(COLOUR_BY_ID, SettingsOptions.CUSTOM_COLOUR)
+local CUSTOM_ID = assert(Choices.IdFor(COLOUR_BY_ID, SettingsOptions.CUSTOM_COLOUR))
 
 ---@type any|nil the mounted SimpleView
 local view = nil
@@ -59,15 +59,15 @@ end
 
 ---@param settings Settings
 ---@param setting string the colour setting the control saves
----@param milestone MilestoneId
-local function addColourControl(settings, setting, milestone)
+---@param entry string the milestone or category it saves
+local function addColourControl(settings, setting, entry)
     local colours = settings[setting]
     local dropdown, picker
     local selecting = false
 
     local function showSavedEntry()
         selecting = true
-        Safe.Call(selectEntry, dropdown, colourIdFor(colours[milestone]))
+        Safe.Call(selectEntry, dropdown, colourIdFor(colours[entry]))
         selecting = false
     end
 
@@ -75,7 +75,7 @@ local function addColourControl(settings, setting, milestone)
         inline = true,
         width = COLOUR_WIDTH,
         entries = COLOUR_ENTRIES,
-        selectedID = colourIdFor(colours[milestone]),
+        selectedID = colourIdFor(colours[entry]),
         onChange = guarded(function(_, id, _, eventType)
             if selecting or not isSelection(eventType) then
                 return
@@ -86,15 +86,15 @@ local function addColourControl(settings, setting, milestone)
                 picker:Open()
                 return
             end
-            change(settings, setting, rgb, milestone)
+            change(settings, setting, rgb, entry)
             picker:SetValue(Colour.Opaque(rgb), false)
         end),
     })
     picker = view:AddColourPicker({
         inline = true,
-        value = Colour.Opaque(colours[milestone]),
+        value = Colour.Opaque(colours[entry]),
         onChange = guarded(function(_, colour)
-            change(settings, setting, Colour.FromPacked(colour), milestone)
+            change(settings, setting, Colour.FromPacked(colour), entry)
             showSavedEntry()
         end),
     })
@@ -103,21 +103,21 @@ end
 ---@param settings Settings
 ---@param row ColourRow
 local function addColourRow(settings, row)
-    local switch, milestone = row.switch, row.milestone
+    local switch, entry = row.switch, row.entry
     if switch == nil then
         view:AddText({ text = row.label, width = LABEL_WIDTH })
     else
         view:AddCheckboxButton({
-            { text = row.label, value = milestone, selected = settings[switch][milestone] },
+            { text = row.label, value = entry, selected = settings[switch][entry] },
         }, {
             width = LABEL_WIDTH,
             onChange = guarded(function(_, _, _, selected)
-                change(settings, switch, selected, milestone)
+                change(settings, switch, selected, entry)
             end),
         })
     end
     for _, setting in ipairs(row.colourSettings) do
-        addColourControl(settings, setting, milestone)
+        addColourControl(settings, setting, entry)
     end
 end
 

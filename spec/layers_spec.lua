@@ -10,7 +10,7 @@ local MODULES = {
     "src/core/safe",
     "src/core/saved_settings",
     "src/core/skill_xp",
-    "src/data/defaults",
+    "src/data/setting_definitions",
     "src/data/settings_options",
     "src/data/skills",
     "src/data/styles",

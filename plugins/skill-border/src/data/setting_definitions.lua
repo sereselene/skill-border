@@ -3,6 +3,7 @@ Every setting: the key it's saved under, the values it accepts and its starting 
 ]]
 
 local Styles = require("src/data/styles")
+local XpTable = require("src/data/xp_table")
 
 ---@alias SettingKind "choice"|"whole"|"colour"|"switch"
 
@@ -14,10 +15,16 @@ local Styles = require("src/data/styles")
 ---@field maximum integer|nil the largest whole number accepted
 ---@field default any the starting value, or a table of one per entry, such as each milestone
 
-local Defaults = {}
+local SettingDefinitions = {}
+
+---@type table<MilestoneId, boolean>
+local everyMilestoneShown = {}
+for _, row in ipairs(XpTable.MILESTONES) do
+    everyMilestoneShown[row.milestone] = true
+end
 
 ---@type table<string, SettingDefinition> by the setting's name in the settings
-Defaults.SETTINGS = {
+SettingDefinitions.SETTINGS = {
     style = {
         key = "style",
         kind = "choice",
@@ -57,10 +64,21 @@ Defaults.SETTINGS = {
             ["200m"] = 0xb1d1f3,
         },
     },
+    categoryColours = {
+        key = "category_colour",
+        kind = "colour",
+        default = {
+            combat = 0xe04848,
+            gathering = 0x5cc25c,
+            artisan = 0xd4a93c,
+            support = 0x3c8de0,
+            elite = 0x9b6bd6,
+        },
+    },
     milestonesShown = {
         key = "milestone_shown",
         kind = "switch",
-        default = { ["99"] = true, ["110"] = true, ["120"] = true, ["150"] = true, ["200m"] = true },
+        default = everyMilestoneShown,
     },
     borderInset = {
         key = "border_inset",
@@ -82,12 +100,6 @@ Defaults.SETTINGS = {
         choices = { off = true, milestone200m = true, everyMilestone = true },
         default = "milestone200m",
     },
-    iconSet = {
-        key = "icon_set",
-        kind = "choice",
-        choices = { style = true, none = true },
-        default = "style",
-    },
 }
 
-return Defaults
+return SettingDefinitions

@@ -21,8 +21,7 @@ local FULLY_OPAQUE = 1
 ---@field width integer
 ---@field height integer
 ---@field paint Paint its colours rewritten on each flow tick
----@field start integer packed 0xRRGGBBAA, where a flow's loop starts and ends
----@field finish integer|nil packed 0xRRGGBBAA, halfway round a flow's loop
+---@field loop integer[]|nil packed 0xRRGGBBAA, a flow's colours in order, ending on the first
 
 ---@class BorderAnimationState
 ---@field canvas any|nil the animation canvas at the last draw
@@ -42,13 +41,25 @@ local function opacity()
     return PULSE_LOWEST_OPACITY + (1 - PULSE_LOWEST_OPACITY) * wave
 end
 
+---@param colours integer[] a gradient's colours, left to right
+---@return integer[] loop the same colours, then back to the first unless they already end on it
+local function closedLoop(colours)
+    local loop = table.move(colours, 1, #colours, 1, {})
+    if loop[#loop] ~= loop[1] then
+        loop[#loop + 1] = loop[1]
+    end
+    return loop
+end
+
 ---@param tile AnimatedTile
 local function fillFlowColours(tile)
-    local colours = tile.paint.colours
+    local colours, loop = tile.paint.colours, assert(tile.loop)
+    local steps = #loop - 1
     local phase = animation.tick % FLOW_TICKS / FLOW_TICKS
     for edge = 0, FLOW_SEGMENTS do
-        local position = (edge / FLOW_SEGMENTS - phase) % 1
-        colours[edge + 1] = Colour.Blend(tile.start, tile.finish, 1 - math.abs(1 - 2 * position))
+        local position = (edge / FLOW_SEGMENTS - phase) % 1 * steps
+        local step = math.min(math.floor(position), steps - 1)
+        colours[edge + 1] = Colour.Blend(loop[step + 1], loop[step + 2], position - step)
     end
 end
 
@@ -69,6 +80,11 @@ end
 function BorderAnimation.Draw(canvas, tiles)
     animation.canvas, animation.tiles = canvas, tiles
     animation.kind = tiles[1] and tiles[1].paint.animation
+    if animation.kind == FLOW then
+        for _, tile in ipairs(tiles) do
+            tile.loop = closedLoop(tile.paint.colours)
+        end
+    end
     drawTiles()
     canvas.alpha = opacity()
 end
