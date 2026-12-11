@@ -65,6 +65,8 @@ end
 ---@field categoryID integer
 ---@field dynamicID integer
 ---@field outlines table[] each outline since the last clear, as its AddOutline arguments
+---@field rectangles table[] each filled rectangle since the last clear, as its AddRectangle arguments
+---@field gradients table[] each gradient since the last clear, as its AddGradientH arguments
 ---@field draws integer how many times it was cleared to draw again
 ---@field size integer[]|nil
 ---@field destroyed boolean
@@ -81,11 +83,17 @@ local CANVAS_METHODS = {
         canvas.size = { width, height }
     end,
     Clear = function(canvas)
-        canvas.outlines = {}
+        canvas.outlines, canvas.rectangles, canvas.gradients = {}, {}, {}
         canvas.draws = canvas.draws + 1
     end,
     AddOutline = function(canvas, ...)
         table.insert(canvas.outlines, { ... })
+    end,
+    AddRectangle = function(canvas, ...)
+        table.insert(canvas.rectangles, { ... })
+    end,
+    AddGradientH = function(canvas, ...)
+        table.insert(canvas.gradients, { ... })
     end,
     MoveToFront = function() end,
     Destroy = function(canvas)
@@ -143,6 +151,8 @@ function FakeClient.InstallSkillsTab()
                 categoryID = 1,
                 dynamicID = #tab.canvases + 1,
                 outlines = {},
+                rectangles = {},
+                gradients = {},
                 draws = 0,
                 destroyed = false,
             }, { __index = CANVAS_METHODS })

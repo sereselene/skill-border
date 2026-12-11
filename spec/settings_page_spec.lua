@@ -146,9 +146,9 @@ describe("settings page", function()
         table.sort(names)
         assert.are.same(names, labels)
         assert.are.equal("Original", shown(dropdown))
-        pick(dropdown, "Glow")
-        assert.are.same({ value = "glow" }, held.skill_border_style)
-        assert.are.equal("glow", settings.style)
+        pick(dropdown, "Ombre")
+        assert.are.same({ value = "ombre" }, held.skill_border_style)
+        assert.are.equal("ombre", settings.style)
         assert.spy(BorderLayer.MarkChanged).was_called(1)
         Styles.BY_ID.added = nil
         package.loaded["src/data/settings_options"] = nil

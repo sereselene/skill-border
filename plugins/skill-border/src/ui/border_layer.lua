@@ -119,13 +119,46 @@ local function addOutline(canvas, left, top, tile, offset, colour)
 end
 
 ---@param canvas any
+---@param left integer the tile's left edge on the canvas
+---@param top integer the tile's top edge on the canvas
+---@param tile any
+---@param offset integer how far inside the tile's edge the border sits
+---@param colours integer[] packed 0xRRGGBBAA, left to right
+local function addGradientBorder(canvas, left, top, tile, offset, colours)
+    local x, y = left + offset, top + offset
+    local width, height = tile.width - offset * 2, tile.height - offset * 2
+    local bottom = y + height - BORDER_THICKNESS
+    local segments = #colours - 1
+    for segment = 1, segments do
+        local from = x + width * (segment - 1) // segments
+        local to = x + width * segment // segments
+        local first, last = colours[segment], colours[segment + 1]
+        canvas:AddGradientH(from, y, to - from, BORDER_THICKNESS, first, last)
+        canvas:AddGradientH(from, bottom, to - from, BORDER_THICKNESS, first, last)
+    end
+    local sideTop, sideHeight = y + BORDER_THICKNESS, height - BORDER_THICKNESS * 2
+    canvas:AddRectangle(x, sideTop, BORDER_THICKNESS, sideHeight, colours[1])
+    canvas:AddRectangle(
+        x + width - BORDER_THICKNESS,
+        sideTop,
+        BORDER_THICKNESS,
+        sideHeight,
+        colours[#colours]
+    )
+end
+
+---@param canvas any
 ---@param tile any
 ---@param origin any the tile grid's global position
 ---@param paint Paint
 local function drawTile(canvas, tile, origin, paint)
     local position = tile.xyGlobal
     local left, top = position.x - origin.x, position.y - origin.y
-    addOutline(canvas, left, top, tile, paint.inset, paint.colours[1])
+    if paint.fill == "gradient" then
+        addGradientBorder(canvas, left, top, tile, paint.inset, paint.colours)
+    else
+        addOutline(canvas, left, top, tile, paint.inset, paint.colours[1])
+    end
     local glow = paint.glow
     if glow == nil then
         return

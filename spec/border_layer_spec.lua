@@ -1,5 +1,6 @@
 local BorderLayer = require("src/ui/border_layer")
 local FakeClient = require("spec/support/fake_client")
+local Paint = require("src/core/paint")
 local SavedSettings = require("src/core/saved_settings")
 
 describe("border layer", function()
@@ -12,6 +13,24 @@ describe("border layer", function()
         local drawn = tab.canvases[#tab.canvases].outlines
         table.sort(drawn, function(first, second)
             return first[1] < second[1]
+        end)
+        return drawn
+    end
+
+    ---@return table[] rectangles the newest canvas's filled rectangles, left to right
+    local function rectangles()
+        local drawn = tab.canvases[#tab.canvases].rectangles
+        table.sort(drawn, function(first, second)
+            return first[1] < second[1]
+        end)
+        return drawn
+    end
+
+    ---@return table[] gradients the newest canvas's gradients, the top edge first, each left to right
+    local function gradients()
+        local drawn = tab.canvases[#tab.canvases].gradients
+        table.sort(drawn, function(first, second)
+            return first[2] < second[2] or (first[2] == second[2] and first[1] < second[1])
         end)
         return drawn
     end
@@ -78,6 +97,59 @@ describe("border layer", function()
             { 3, 3, 54, 21, 1, 0xc27a3f99 },
             { 4, 4, 52, 19, 1, 0xc27a3f26 },
         }, outlines())
+    end)
+
+    it("draws Ombre as side strips in its end shades and gradient edges that meet", function()
+        settings.style = "ombre"
+        milestones = { [0] = "120" }
+        BorderLayer.Update(milestones, settings)
+        local colours = Paint.ForMilestone("120", settings).colours
+        assert.are.same({}, outlines())
+        assert.are.same({
+            { 0, 1, 1, 25, colours[1] },
+            { 59, 1, 1, 25, colours[3] },
+        }, rectangles())
+        assert.are.same({
+            { 0, 0, 30, 1, colours[1], colours[2] },
+            { 30, 0, 30, 1, colours[2], colours[3] },
+            { 0, 26, 30, 1, colours[1], colours[2] },
+            { 30, 26, 30, 1, colours[2], colours[3] },
+        }, gradients())
+    end)
+
+    it("splits each edge into four meeting segments for Ombre's five shades at 200m", function()
+        settings.style = "ombre"
+        milestones = { [0] = "200m" }
+        BorderLayer.Update(milestones, settings)
+        local colours = Paint.ForMilestone("200m", settings).colours
+        local drawn = gradients()
+        assert.are.equal(8, #drawn)
+        for index, gradient in ipairs(drawn) do
+            local segment = (index - 1) % 4 + 1
+            local edge = index <= 4 and 0 or 26
+            assert.are.same(
+                { (segment - 1) * 15, edge, 15, 1, colours[segment], colours[segment + 1] },
+                gradient
+            )
+        end
+    end)
+
+    it("moves Ombre's strips and edges in at inset 2", function()
+        settings.style = "ombre"
+        settings.borderInset = 2
+        milestones = { [0] = "120" }
+        BorderLayer.Update(milestones, settings)
+        local colours = Paint.ForMilestone("120", settings).colours
+        assert.are.same({
+            { 2, 3, 1, 21, colours[1] },
+            { 57, 3, 1, 21, colours[3] },
+        }, rectangles())
+        assert.are.same({
+            { 2, 2, 28, 1, colours[1], colours[2] },
+            { 30, 2, 28, 1, colours[2], colours[3] },
+            { 2, 24, 28, 1, colours[1], colours[2] },
+            { 30, 24, 28, 1, colours[2], colours[3] },
+        }, gradients())
     end)
 
     it("moves the border in from the tile edge by the inset on each side", function()
