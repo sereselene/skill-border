@@ -68,6 +68,7 @@ end
 ---@field rectangles table[] each filled rectangle since the last clear, as its AddRectangle arguments
 ---@field gradients table[] each gradient since the last clear, as its AddGradientH arguments
 ---@field draws integer how many times it was cleared to draw again
+---@field alphas number[] every alpha written to it, oldest first
 ---@field size integer[]|nil
 ---@field destroyed boolean
 
@@ -100,6 +101,17 @@ local CANVAS_METHODS = {
         canvas.destroyed = true
     end,
 }
+
+---@param canvas FakeCanvas
+---@param field string
+---@param value any
+local function setCanvasField(canvas, field, value)
+    if field == "alpha" then
+        table.insert(canvas.alphas, value)
+    else
+        rawset(canvas, field, value)
+    end
+end
 
 ---@return FakeSkillsTab tab change its fields to change what the client reports
 function FakeClient.InstallSkillsTab()
@@ -154,8 +166,9 @@ function FakeClient.InstallSkillsTab()
                 rectangles = {},
                 gradients = {},
                 draws = 0,
+                alphas = {},
                 destroyed = false,
-            }, { __index = CANVAS_METHODS })
+            }, { __index = CANVAS_METHODS, __newindex = setCanvasField })
             tab.canvases[canvas.dynamicID] = canvas
             return canvas
         end,

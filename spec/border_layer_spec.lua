@@ -7,41 +7,62 @@ describe("border layer", function()
     local settings
     local milestones
 
-    ---@return table[] outlines the newest canvas's outlines, left to right
-    local function outlines()
-        local drawn = tab.canvases[#tab.canvases].outlines
+    ---@return table canvas the newest main canvas
+    local function mainCanvas()
+        return tab.canvases[#tab.canvases - 1]
+    end
+
+    ---@return table canvas the newest animation canvas, made just after the main one
+    local function animationCanvas()
+        return tab.canvases[#tab.canvases]
+    end
+
+    ---@param canvas table|nil the newest main canvas when nil
+    ---@return table[] outlines the canvas's outlines, left to right
+    local function outlines(canvas)
+        local drawn = (canvas or mainCanvas()).outlines
         table.sort(drawn, function(first, second)
             return first[1] < second[1]
         end)
         return drawn
     end
 
-    ---@return table[] rectangles the newest canvas's filled rectangles, left to right
-    local function rectangles()
-        local drawn = tab.canvases[#tab.canvases].rectangles
+    ---@param canvas table|nil the newest main canvas when nil
+    ---@return table[] rectangles the canvas's filled rectangles, left to right
+    local function rectangles(canvas)
+        local drawn = (canvas or mainCanvas()).rectangles
         table.sort(drawn, function(first, second)
             return first[1] < second[1]
         end)
         return drawn
     end
 
-    ---@return table[] gradients the newest canvas's gradients, the top edge first, each left to right
-    local function gradients()
-        local drawn = tab.canvases[#tab.canvases].gradients
+    ---@param canvas table|nil the newest main canvas when nil
+    ---@return table[] gradients the canvas's gradients, the top edge first, each left to right
+    local function gradients(canvas)
+        local drawn = (canvas or mainCanvas()).gradients
         table.sort(drawn, function(first, second)
             return first[2] < second[2] or (first[2] == second[2] and first[1] < second[1])
         end)
         return drawn
     end
 
-    ---@return integer draws how many times the newest canvas was drawn
+    ---@return integer draws how many times the newest main canvas was drawn
     local function draws()
-        return tab.canvases[#tab.canvases].draws
+        return mainCanvas().draws
+    end
+
+    ---@param times integer
+    local function tick(times)
+        for _ = 1, times do
+            BorderLayer.Update(milestones, settings)
+        end
     end
 
     before_each(function()
         FakeClient.InstallDatabase()
         settings = SavedSettings.Load()
+        settings.animation = "off"
         tab = FakeClient.InstallSkillsTab()
         milestones = { [0] = "99", [14] = "200m" }
     end)
@@ -260,6 +281,7 @@ describe("border layer", function()
         BorderLayer.Update(milestones, settings)
         assert.are.equal(2, draws())
         assert.are.same({ 240, 270 }, tab.canvases[1].size)
+        assert.are.same({ 240, 270 }, tab.canvases[2].size)
         tab.grid.scrollY = 27
         BorderLayer.Update(milestones, settings)
         assert.are.equal(3, draws())
@@ -282,17 +304,142 @@ describe("border layer", function()
         BorderLayer.Update(milestones, settings)
         tab.loaded = true
         BorderLayer.Update(milestones, settings)
-        assert.are.equal(2, #tab.canvases)
+        assert.are.equal(4, #tab.canvases)
         assert.are.equal(2, #outlines())
     end)
 
-    it("destroys the canvas on shutdown, but not once the tab interface has gone", function()
+    it("destroys both canvases on shutdown, but not once the tab interface has gone", function()
         BorderLayer.Update(milestones, settings)
         BorderLayer.Remove()
         assert.is_true(tab.canvases[1].destroyed)
+        assert.is_true(tab.canvases[2].destroyed)
         BorderLayer.Update(milestones, settings)
         tab.loaded = false
         BorderLayer.Remove()
-        assert.is_false(tab.canvases[2].destroyed)
+        assert.is_false(tab.canvases[3].destroyed)
+        assert.is_false(tab.canvases[4].destroyed)
+    end)
+
+    it(
+        "draws an animated tile on the animation canvas only, and back on the main one when off",
+        function()
+            settings.style = "glow"
+            settings.animation = "milestone200m"
+            BorderLayer.Update(milestones, settings)
+            assert.are.equal(2, #outlines())
+            assert.are.equal(1, outlines()[2][1])
+            assert.are.equal(6, #outlines(animationCanvas()))
+            assert.are.equal(120, outlines(animationCanvas())[1][1])
+            settings.animation = "off"
+            BorderLayer.MarkChanged()
+            BorderLayer.Update(milestones, settings)
+            assert.are.equal(8, #outlines())
+            assert.are.same({}, outlines(animationCanvas()))
+        end
+    )
+
+    it(
+        "pulses by fading only the animation canvas from 100% to 40% and back, then not for Ombre",
+        function()
+            settings.style = "glow"
+            settings.animation = "everyMilestone"
+            BorderLayer.Update(milestones, settings)
+            local canvas = animationCanvas()
+            local drawn = #canvas.outlines
+            local lowest, highest = 1, 0
+            for written = 2, 101 do
+                tick(1)
+                assert.are.equal(written, #canvas.alphas)
+                lowest = math.min(lowest, canvas.alphas[written])
+                highest = math.max(highest, canvas.alphas[written])
+            end
+            assert.are.equal(1, canvas.draws)
+            assert.are.equal(drawn, #canvas.outlines)
+            assert.are.equal(1, draws())
+            assert.are.near(0.4, lowest, 0.0001)
+            assert.are.near(1, highest, 0.0001)
+            assert.are.near(1, canvas.alphas[1], 0.0001)
+            assert.are.near(1, canvas.alphas[101], 0.0001)
+            tick(25)
+            settings.style = "ombre"
+            BorderLayer.MarkChanged()
+            tick(1)
+            assert.are.equal(1, canvas.alphas[#canvas.alphas])
+        end
+    )
+
+    it(
+        "flows by redrawing only the animated tile each tick, back to the start after 150",
+        function()
+            settings.style = "ombre"
+            settings.animation = "milestone200m"
+            settings.ombreStartColours["200m"] = 0x112233
+            settings.ombreEndColours["200m"] = 0x445566
+            BorderLayer.Update(milestones, settings)
+            local canvas = animationCanvas()
+            local count = #canvas.gradients
+            assert.are.equal(0x112233ff, gradients(canvas)[1][5])
+            tick(1)
+            assert.are_not.equal(0x112233ff, gradients(canvas)[1][5])
+            tick(74)
+            assert.are.equal(0x445566ff, gradients(canvas)[1][5])
+            tick(75)
+            assert.are.equal(0x112233ff, gradients(canvas)[1][5])
+            assert.are.equal(151, canvas.draws)
+            assert.are.equal(count, #canvas.gradients)
+            for _, gradient in ipairs(canvas.gradients) do
+                assert.is_true(gradient[1] >= 120)
+            end
+            assert.are.equal(1, draws())
+            assert.are.equal(2, #gradients())
+        end
+    )
+
+    it("loops Ombre from start to end and back at 99 when every milestone animates", function()
+        settings.style = "ombre"
+        settings.animation = "everyMilestone"
+        settings.ombreStartColours["99"] = 0x112233
+        settings.ombreEndColours["99"] = 0x445566
+        milestones = { [0] = "99" }
+        BorderLayer.Update(milestones, settings)
+        local canvas = animationCanvas()
+        assert.are.same({
+            { 0, 1, 1, 25, 0x112233ff },
+            { 59, 1, 1, 25, 0x112233ff },
+        }, rectangles(canvas))
+        local edge = gradients(canvas)
+        local reachesEnd = false
+        for _, gradient in ipairs(edge) do
+            reachesEnd = reachesEnd or gradient[5] == 0x445566ff
+        end
+        assert.is_true(reachesEnd)
+        assert.are.equal(0x112233ff, edge[#edge // 2][6])
+    end)
+
+    it("does no animation work when nothing animates, or while the tab is hidden", function()
+        BorderLayer.Update(milestones, settings)
+        local canvas = animationCanvas()
+        tick(10)
+        assert.are.equal(1, canvas.draws)
+        assert.are.equal(1, #canvas.alphas)
+        settings.style = "glow"
+        settings.animation = "everyMilestone"
+        BorderLayer.MarkChanged()
+        tick(1)
+        local alphas = #canvas.alphas
+        tab.grid.visibleGlobal = false
+        tick(10)
+        assert.are.equal(alphas, #canvas.alphas)
+        tab.grid.visibleGlobal = true
+        settings.style = "ombre"
+        BorderLayer.MarkChanged()
+        tick(1)
+        local redraws = canvas.draws
+        tab.grid.visibleGlobal = false
+        tick(10)
+        assert.are.equal(redraws, canvas.draws)
+        tab.grid.visibleGlobal = true
+        tick(1)
+        assert.are.equal(redraws + 1, canvas.draws)
     end)
 end)

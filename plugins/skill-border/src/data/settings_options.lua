@@ -105,6 +105,15 @@ SettingsOptions.BORDER_ROWS = {
             { label = "3 pixels", value = 3 },
         },
     },
+    {
+        label = "Animation",
+        setting = "animation",
+        choices = {
+            { label = "Off", value = "off" },
+            { label = "200m only", value = "milestone200m" },
+            { label = "Every milestone", value = "everyMilestone" },
+        },
+    },
 }
 
 return SettingsOptions

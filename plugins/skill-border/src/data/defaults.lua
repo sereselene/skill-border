@@ -76,6 +76,12 @@ Defaults.SETTINGS = {
         maximum = 3,
         default = 1,
     },
+    animation = {
+        key = "animation",
+        kind = "choice",
+        choices = { off = true, milestone200m = true, everyMilestone = true },
+        default = "milestone200m",
+    },
     iconSet = {
         key = "icon_set",
         kind = "choice",

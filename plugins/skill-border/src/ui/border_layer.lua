@@ -1,11 +1,12 @@
 --[[
-Draws each skill's border on one canvas over the Skills tab's tiles, redrawing only when something changes.
+Draws each skill's border over the Skills tab's tiles: still borders on one canvas, redrawn only when something changes, and animated ones on a second canvas in front.
 ]]
 
-local Colour = require("src/core/colour")
+local BorderAnimation = require("src/ui/border_animation")
 local Paint = require("src/core/paint")
 local Safe = require("src/core/safe")
 local Skills = require("src/data/skills")
+local TileDrawing = require("src/ui/tile_drawing")
 
 local BorderLayer = {}
 
@@ -13,17 +14,17 @@ local SKILLS_TAB = 1466
 local TAB_PARENT = 1
 local TILE_GRID = 7
 local TILE_CATEGORY = 0
-local GLOW_LINE_THICKNESS = 1
-local GLOW_DIRECTION = 1
-local GLOW_FIRST_ALPHA = 153
-local GLOW_LAST_ALPHA = 38
 local CANVAS_IDS = { categoryID = "auto" }
 
+---@class LayerCanvas
+---@field component any
+---@field staticId integer the canvas's ids, to check it still exists
+---@field categoryId integer
+---@field dynamicId integer
+
 ---@class BorderLayerState
----@field canvas any|nil nil until the Skills tab is loaded
----@field staticId integer|nil the canvas's ids, to check it still exists
----@field categoryId integer|nil
----@field dynamicId integer|nil
+---@field mainCanvas LayerCanvas|nil nil until the Skills tab is loaded
+---@field animationCanvas LayerCanvas|nil in front of the main canvas
 ---@field gridX integer|nil the tile grid's place, size and scroll at the last draw
 ---@field gridY integer|nil
 ---@field gridWidth integer|nil
@@ -47,26 +48,46 @@ local function findGrid()
     return ui.Interfaces:GetComponent(SKILLS_TAB, TILE_GRID)
 end
 
+---@param canvas LayerCanvas|nil
 ---@return boolean exists whether the canvas is still in the tab
-local function canvasExists()
-    return layer.canvas ~= nil
+local function exists(canvas)
+    return canvas ~= nil
         and ui.Interfaces:GetComponent(
                 SKILLS_TAB,
-                layer.staticId,
-                layer.categoryId,
-                layer.dynamicId
+                canvas.staticId,
+                canvas.categoryId,
+                canvas.dynamicId
             )
             ~= nil
 end
 
-local function createCanvas()
+---@param canvas LayerCanvas|nil
+local function destroy(canvas)
+    if exists(canvas) then
+        canvas.component:Destroy()
+    end
+end
+
+---@param tabParent any
+---@return LayerCanvas canvas in front of everything else in the tab
+local function newCanvas(tabParent)
+    local component = prettyui.NewComponent(ui.Canvas, tabParent, CANVAS_IDS)
+    component.clickthrough = true
+    component:MoveToFront()
+    return {
+        component = component,
+        staticId = component.staticID,
+        categoryId = component.categoryID,
+        dynamicId = component.dynamicID,
+    }
+end
+
+local function createCanvases()
+    destroy(layer.mainCanvas)
+    destroy(layer.animationCanvas)
     local tabParent = ui.Interfaces:GetComponent(SKILLS_TAB, TAB_PARENT)
-    local canvas = prettyui.NewComponent(ui.Canvas, tabParent, CANVAS_IDS)
-    canvas.clickthrough = true
-    canvas:MoveToFront()
-    layer.canvas = canvas
-    layer.staticId, layer.categoryId, layer.dynamicId =
-        canvas.staticID, canvas.categoryID, canvas.dynamicID
+    layer.mainCanvas = newCanvas(tabParent)
+    layer.animationCanvas = newCanvas(tabParent)
     layer.changed = true
 end
 
@@ -90,99 +111,46 @@ local function gridChanged(grid)
     return true
 end
 
----@param line integer which glow line, 1 beside the border
----@param strength integer how many glow lines there are
----@return integer alpha fading from the first line to the last
-local function glowAlpha(line, strength)
-    if strength == 1 then
-        return GLOW_FIRST_ALPHA
-    end
-    local fade = (GLOW_FIRST_ALPHA - GLOW_LAST_ALPHA) * (line - 1) / (strength - 1)
-    return math.floor(GLOW_FIRST_ALPHA - fade + 0.5)
-end
-
----@param canvas any
----@param left integer the tile's left edge on the canvas
----@param top integer the tile's top edge on the canvas
----@param tile any
----@param offset integer how far inside the tile's edge the outline's outer edge sits
----@param thickness integer how far the outline reaches inward from its outer edge
----@param colour integer packed 0xRRGGBBAA
-local function addOutline(canvas, left, top, tile, offset, thickness, colour)
-    canvas:AddOutline(
-        left + offset,
-        top + offset,
-        tile.width - offset * 2,
-        tile.height - offset * 2,
-        thickness,
-        colour
-    )
-end
-
----@param canvas any
----@param left integer the tile's left edge on the canvas
----@param top integer the tile's top edge on the canvas
----@param tile any
----@param paint Paint
-local function addGradientBorder(canvas, left, top, tile, paint)
-    local colours, thickness = paint.colours, paint.thickness
-    local x, y = left + paint.inset, top + paint.inset
-    local width, height = tile.width - paint.inset * 2, tile.height - paint.inset * 2
-    local bottom = y + height - thickness
-    local segments = #colours - 1
-    for segment = 1, segments do
-        local from = x + width * (segment - 1) // segments
-        local to = x + width * segment // segments
-        local first, last = colours[segment], colours[segment + 1]
-        canvas:AddGradientH(from, y, to - from, thickness, first, last)
-        canvas:AddGradientH(from, bottom, to - from, thickness, first, last)
-    end
-    local sideTop, sideHeight = y + thickness, height - thickness * 2
-    canvas:AddRectangle(x, sideTop, thickness, sideHeight, colours[1])
-    canvas:AddRectangle(x + width - thickness, sideTop, thickness, sideHeight, colours[#colours])
-end
-
----@param canvas any
----@param tile any
----@param origin any the tile grid's global position
----@param paint Paint
-local function drawTile(canvas, tile, origin, paint)
-    local position = tile.xyGlobal
-    local left, top = position.x - origin.x, position.y - origin.y
-    if paint.fill == "gradient" then
-        addGradientBorder(canvas, left, top, tile, paint)
-    else
-        addOutline(canvas, left, top, tile, paint.inset, paint.thickness, paint.colours[1])
-    end
-    local glow = paint.glow
-    if glow == nil then
-        return
-    end
-    local glowEdge = GLOW_DIRECTION > 0 and paint.inset + paint.thickness - 1 or paint.inset
-    for line = 1, glow.strength do
-        local offset = glowEdge + GLOW_DIRECTION * line
-        local colour = Colour.WithAlpha(glow.colour, glowAlpha(line, glow.strength))
-        addOutline(canvas, left, top, tile, offset, GLOW_LINE_THICKNESS, colour)
-    end
+---@param component any
+---@param grid any
+local function place(component, grid)
+    component:SetPos(grid.x, grid.y)
+    component:SetSize(grid.width, grid.height)
 end
 
 ---@param grid any
 ---@param milestoneBySkillId table<integer, MilestoneId>
 ---@param settings Settings
 local function draw(grid, milestoneBySkillId, settings)
-    local canvas = layer.canvas
-    canvas:SetPos(grid.x, grid.y)
-    canvas:SetSize(grid.width, grid.height)
+    local canvas, animationCanvas = layer.mainCanvas.component, layer.animationCanvas.component
+    place(canvas, grid)
+    place(animationCanvas, grid)
     canvas:Clear()
     local origin = grid.xyGlobal
+    local animatedTiles = {}
     for skillId, skill in pairs(Skills.BY_SKILL_ID) do
         local paint = Paint.ForMilestone(milestoneBySkillId[skillId], settings)
         local tile = paint
             and ui.Interfaces:GetComponent(SKILLS_TAB, TILE_GRID, TILE_CATEGORY, skill.tileId)
         if tile then
-            drawTile(canvas, tile, origin, paint)
+            local position = tile.xyGlobal
+            local left, top = position.x - origin.x, position.y - origin.y
+            if paint.animation then
+                table.insert(animatedTiles, {
+                    left = left,
+                    top = top,
+                    width = tile.width,
+                    height = tile.height,
+                    paint = paint,
+                    start = paint.colours[1],
+                    finish = paint.colours[2],
+                })
+            else
+                TileDrawing.Draw(canvas, left, top, tile, paint)
+            end
         end
     end
+    BorderAnimation.Draw(animationCanvas, animatedTiles)
 end
 
 ---@param milestoneBySkillId table<integer, MilestoneId>
@@ -190,24 +158,27 @@ end
 local function update(milestoneBySkillId, settings)
     local grid = findGrid()
     if grid == nil then
-        layer.canvas = nil
+        layer.mainCanvas, layer.animationCanvas = nil, nil
         return
     end
     if not grid.visibleGlobal then
         return
     end
-    if not canvasExists() then
-        createCanvas()
+    if not (exists(layer.mainCanvas) and exists(layer.animationCanvas)) then
+        createCanvases()
     end
     if gridChanged(grid) or layer.changed then
         draw(grid, milestoneBySkillId, settings)
         layer.changed = false
+    else
+        BorderAnimation.Tick()
     end
 end
 
 local function remove()
-    if findGrid() ~= nil and canvasExists() then
-        layer.canvas:Destroy()
+    if findGrid() ~= nil then
+        destroy(layer.mainCanvas)
+        destroy(layer.animationCanvas)
     end
 end
 
@@ -224,6 +195,7 @@ end
 function BorderLayer.Remove()
     Safe.Call(remove)
     resetLayer()
+    BorderAnimation.Reset()
 end
 
 resetLayer()

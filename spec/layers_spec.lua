@@ -15,8 +15,10 @@ local MODULES = {
     "src/data/skills",
     "src/data/styles",
     "src/data/xp_table",
+    "src/ui/border_animation",
     "src/ui/border_layer",
     "src/ui/settings_page",
+    "src/ui/tile_drawing",
 }
 
 ---@param modulePath string

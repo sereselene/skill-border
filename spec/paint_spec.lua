@@ -82,6 +82,22 @@ describe("paint", function()
         end
     end)
 
+    it("moves Glow with a pulse and Ombre with a flow, only where the setting allows", function()
+        for style, animation in pairs({ glow = "pulse", ombre = "flow" }) do
+            settings.style = style
+            settings.animation = "milestone200m"
+            assert.are.equal(animation, Paint.ForMilestone("200m", settings).animation)
+            assert.is_nil(Paint.ForMilestone("150", settings).animation)
+            settings.animation = "everyMilestone"
+            assert.are.equal(animation, Paint.ForMilestone("99", settings).animation)
+            settings.animation = "off"
+            assert.is_nil(Paint.ForMilestone("200m", settings).animation)
+        end
+        settings.style = "solid"
+        settings.animation = "everyMilestone"
+        assert.is_nil(Paint.ForMilestone("200m", settings).animation)
+    end)
+
     it("shows no icon when the icon set is None", function()
         settings.iconSet = "none"
         local paint = Paint.ForMilestone("200m", settings)

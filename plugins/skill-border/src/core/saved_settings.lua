@@ -13,6 +13,7 @@ local Safe = require("src/core/safe")
 ---@field milestonesShown table<MilestoneId, boolean>
 ---@field borderInset integer pixels
 ---@field borderThickness integer pixels
+---@field animation string "off", "milestone200m" or "everyMilestone"
 ---@field iconSet string
 
 local SavedSettings = {}

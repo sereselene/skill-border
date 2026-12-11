@@ -3,6 +3,7 @@ Every border style as data: the name players see, and the look at each milestone
 ]]
 
 ---@alias FillKind "solid"|"gradient"
+---@alias AnimationKind "pulse"|"flow"
 ---@alias ColourSource "milestoneColours"|"ombreStartColours"|"ombreEndColours"
 
 ---@class ColourRef
@@ -20,6 +21,7 @@ Every border style as data: the name players see, and the look at each milestone
 
 ---@class Style
 ---@field name string the name players see
+---@field animation AnimationKind|nil how the style moves at the milestones that animate, nil for never
 ---@field milestones table<MilestoneId, MilestoneLook>
 
 local Styles = {}
@@ -56,6 +58,7 @@ Styles.BY_ID = {
     },
     glow = {
         name = "Glow",
+        animation = "pulse",
         milestones = {
             ["99"] = glowingLook(1),
             ["110"] = glowingLook(2),
@@ -66,6 +69,7 @@ Styles.BY_ID = {
     },
     ombre = {
         name = "Ombre",
+        animation = "flow",
         milestones = {
             ["99"] = OMBRE_LOOK,
             ["110"] = OMBRE_LOOK,
