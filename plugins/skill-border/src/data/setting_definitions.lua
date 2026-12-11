@@ -2,6 +2,7 @@
 Every setting: the key it's saved under, the values it accepts and its starting value.
 ]]
 
+local CardLooks = require("src/data/card_looks")
 local Styles = require("src/data/styles")
 local XpTable = require("src/data/xp_table")
 
@@ -17,10 +18,20 @@ local XpTable = require("src/data/xp_table")
 
 local SettingDefinitions = {}
 
----@type table<MilestoneId, boolean>
-local everyMilestoneShown = {}
-for _, row in ipairs(XpTable.MILESTONES) do
-    everyMilestoneShown[row.milestone] = true
+---@param value any
+---@return table<MilestoneId, any> defaults the value for every milestone
+local function forEveryMilestone(value)
+    local defaults = {}
+    for _, row in ipairs(XpTable.MILESTONES) do
+        defaults[row.milestone] = value
+    end
+    return defaults
+end
+
+---@type table<string, true> every card sprite choice, by value
+local cardSpriteValues = {}
+for _, choice in ipairs(CardLooks.SPRITE_CHOICES) do
+    cardSpriteValues[choice.value] = true
 end
 
 ---@type table<string, SettingDefinition> by the setting's name in the settings
@@ -78,7 +89,7 @@ SettingDefinitions.SETTINGS = {
     milestonesShown = {
         key = "milestone_shown",
         kind = "switch",
-        default = everyMilestoneShown,
+        default = forEveryMilestone(true),
     },
     borderInset = {
         key = "border_inset",
@@ -99,6 +110,22 @@ SettingDefinitions.SETTINGS = {
         kind = "choice",
         choices = { off = true, milestone200m = true, everyMilestone = true },
         default = "milestone200m",
+    },
+    cardBackgrounds = {
+        key = "card_backgrounds",
+        kind = "switch",
+        default = false,
+    },
+    cardSprites = {
+        key = "card_sprite",
+        kind = "choice",
+        choices = cardSpriteValues,
+        default = forEveryMilestone(CardLooks.GAME_SPRITE),
+    },
+    cardTints = {
+        key = "card_tint",
+        kind = "colour",
+        default = forEveryMilestone(CardLooks.NO_TINT),
     },
 }
 

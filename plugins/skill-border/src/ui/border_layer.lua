@@ -6,14 +6,11 @@ local BorderAnimation = require("src/ui/border_animation")
 local Paint = require("src/core/paint")
 local Safe = require("src/core/safe")
 local Skills = require("src/data/skills")
+local SkillsTab = require("src/ui/skills_tab")
 local TileDrawing = require("src/ui/tile_drawing")
 
 local BorderLayer = {}
 
-local SKILLS_TAB = 1466
-local TAB_PARENT = 1
-local TILE_GRID = 7
-local TILE_CATEGORY = 0
 local CANVAS_IDS = { categoryID = "auto" }
 
 ---@class LayerCanvas
@@ -40,25 +37,11 @@ local function resetLayer()
     layer = { changed = true }
 end
 
----@return any|nil grid the tile grid, nil while the Skills tab isn't loaded
-local function findGrid()
-    if ui.Interfaces:GetInterface(SKILLS_TAB) == nil then
-        return nil
-    end
-    return ui.Interfaces:GetComponent(SKILLS_TAB, TILE_GRID)
-end
-
 ---@param canvas LayerCanvas|nil
 ---@return boolean exists whether the canvas is still in the tab
 local function exists(canvas)
     return canvas ~= nil
-        and ui.Interfaces:GetComponent(
-                SKILLS_TAB,
-                canvas.staticId,
-                canvas.categoryId,
-                canvas.dynamicId
-            )
-            ~= nil
+        and SkillsTab.Find(canvas.staticId, canvas.categoryId, canvas.dynamicId) ~= nil
 end
 
 ---@param canvas LayerCanvas|nil
@@ -85,7 +68,7 @@ end
 local function createCanvases()
     destroy(layer.mainCanvas)
     destroy(layer.animationCanvas)
-    local tabParent = ui.Interfaces:GetComponent(SKILLS_TAB, TAB_PARENT)
+    local tabParent = SkillsTab.Find(SkillsTab.TAB_PARENT)
     layer.mainCanvas = newCanvas(tabParent)
     layer.animationCanvas = newCanvas(tabParent)
     layer.changed = true
@@ -130,8 +113,7 @@ local function draw(grid, milestoneBySkillId, settings)
     local animatedTiles = {}
     for skillId, skill in pairs(Skills.BY_SKILL_ID) do
         local paint = Paint.ForMilestone(milestoneBySkillId[skillId], settings, skill.category)
-        local tile = paint
-            and ui.Interfaces:GetComponent(SKILLS_TAB, TILE_GRID, TILE_CATEGORY, skill.tileId)
+        local tile = paint and SkillsTab.FindTilePart(SkillsTab.TILE_GRID, skill.tileId)
         if paint and tile then
             local position = tile.xyGlobal
             local left, top = position.x - origin.x, position.y - origin.y
@@ -154,7 +136,7 @@ end
 ---@param milestoneBySkillId table<integer, MilestoneId>
 ---@param settings Settings
 local function update(milestoneBySkillId, settings)
-    local grid = findGrid()
+    local grid = SkillsTab.FindGrid()
     if grid == nil then
         layer.mainCanvas, layer.animationCanvas = nil, nil
         return
@@ -174,7 +156,7 @@ local function update(milestoneBySkillId, settings)
 end
 
 local function remove()
-    if findGrid() ~= nil then
+    if SkillsTab.FindGrid() ~= nil then
         destroy(layer.mainCanvas)
         destroy(layer.animationCanvas)
     end

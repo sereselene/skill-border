@@ -1,8 +1,9 @@
 --[[
-The settings page beside Skill Border in the Plugin Hub: each milestone's switch and colours, and the border's choices.
+The settings page beside Skill Border in the Plugin Hub: each milestone's switch and colours, the card backgrounds and the border's choices.
 ]]
 
 local BorderLayer = require("src/ui/border_layer")
+local CardSpriteIds = require("src/core/card_sprite_ids")
 local Choices = require("src/core/choices")
 local Colour = require("src/core/colour")
 local Safe = require("src/core/safe")
@@ -14,9 +15,26 @@ local SettingsPage = {}
 local LABEL_WIDTH = 170
 local COLOUR_WIDTH = 110
 local CHOICE_WIDTH = 180
+local CARD_WIDTH = 140
 
-local COLOUR_ENTRIES, COLOUR_BY_ID = Choices.Sorted(SettingsOptions.COLOUR_CHOICES)
-local CUSTOM_ID = assert(Choices.IdFor(COLOUR_BY_ID, SettingsOptions.CUSTOM_COLOUR))
+---@class Palette
+---@field entries table[] the dropdown's entries, alphabetical
+---@field colourById any[] what each entry id stands for
+---@field customId integer Custom's entry
+
+---@param choices Choice[]
+---@return Palette
+local function newPalette(choices)
+    local entries, colourById = Choices.Sorted(choices)
+    local customId = assert(Choices.IdFor(colourById, SettingsOptions.CUSTOM_COLOUR))
+    return { entries = entries, colourById = colourById, customId = customId }
+end
+
+---@type table<Choice[], Palette> by the named colours it offers
+local PALETTE_BY_CHOICES = {
+    [SettingsOptions.COLOUR_CHOICES] = newPalette(SettingsOptions.COLOUR_CHOICES),
+    [SettingsOptions.TINT_CHOICES] = newPalette(SettingsOptions.TINT_CHOICES),
+}
 
 ---@type any|nil the mounted SimpleView
 local view = nil
@@ -45,10 +63,23 @@ local function change(settings, name, value, entry)
     end
 end
 
+---@param settings Settings
+---@param name string
+---@param entry string|nil
+---@return any value the setting's value, or its entry's
+local function valueOf(settings, name, entry)
+    local value = settings[name]
+    if entry ~= nil then
+        return value[entry]
+    end
+    return value
+end
+
+---@param palette Palette
 ---@param rgb integer
 ---@return integer id the named colour's entry, or Custom's
-local function colourIdFor(rgb)
-    return Choices.IdFor(COLOUR_BY_ID, rgb) or CUSTOM_ID
+local function colourIdFor(palette, rgb)
+    return Choices.IdFor(palette.colourById, rgb) or palette.customId
 end
 
 ---@param dropdown any
@@ -60,27 +91,28 @@ end
 ---@param settings Settings
 ---@param setting string the colour setting the control saves
 ---@param entry string the milestone or category it saves
-local function addColourControl(settings, setting, entry)
+---@param palette Palette the named colours it offers
+local function addColourControl(settings, setting, entry, palette)
     local colours = settings[setting]
     local dropdown, picker
     local selecting = false
 
     local function showSavedEntry()
         selecting = true
-        Safe.Call(selectEntry, dropdown, colourIdFor(colours[entry]))
+        Safe.Call(selectEntry, dropdown, colourIdFor(palette, colours[entry]))
         selecting = false
     end
 
     dropdown = view:AddComboBox({
         inline = true,
         width = COLOUR_WIDTH,
-        entries = COLOUR_ENTRIES,
-        selectedID = colourIdFor(colours[entry]),
+        entries = palette.entries,
+        selectedID = colourIdFor(palette, colours[entry]),
         onChange = guarded(function(_, id, _, eventType)
             if selecting or not isSelection(eventType) then
                 return
             end
-            local rgb = COLOUR_BY_ID[id]
+            local rgb = palette.colourById[id]
             if rgb == SettingsOptions.CUSTOM_COLOUR then
                 showSavedEntry()
                 picker:Open()
@@ -101,6 +133,26 @@ local function addColourControl(settings, setting, entry)
 end
 
 ---@param settings Settings
+---@param setting string the setting the dropdown saves
+---@param choices Choice[]
+---@param entry string|nil the entry it saves, nil for a setting with one value
+---@param width integer
+local function addChoiceControl(settings, setting, choices, entry, width)
+    local entries, valueById = Choices.Sorted(choices)
+    view:AddComboBox({
+        inline = true,
+        width = width,
+        entries = entries,
+        selectedID = Choices.IdFor(valueById, valueOf(settings, setting, entry)),
+        onChange = guarded(function(_, id, _, eventType)
+            if isSelection(eventType) then
+                change(settings, setting, valueById[id], entry)
+            end
+        end),
+    })
+end
+
+---@param settings Settings
 ---@param row ColourRow
 local function addColourRow(settings, row)
     local switch, entry = row.switch, row.entry
@@ -108,7 +160,7 @@ local function addColourRow(settings, row)
         view:AddText({ text = row.label, width = LABEL_WIDTH })
     else
         view:AddCheckboxButton({
-            { text = row.label, value = entry, selected = settings[switch][entry] },
+            { text = row.label, value = entry, selected = valueOf(settings, switch, entry) },
         }, {
             width = LABEL_WIDTH,
             onChange = guarded(function(_, _, _, selected)
@@ -116,27 +168,21 @@ local function addColourRow(settings, row)
             end),
         })
     end
+    if row.cardSpriteSetting ~= nil then
+        local choices = CardSpriteIds.Known(assert(row.cardSpriteChoices))
+        addChoiceControl(settings, row.cardSpriteSetting, choices, entry, CARD_WIDTH)
+    end
+    local palette = PALETTE_BY_CHOICES[row.colourChoices or SettingsOptions.COLOUR_CHOICES]
     for _, setting in ipairs(row.colourSettings) do
-        addColourControl(settings, setting, entry)
+        addColourControl(settings, setting, assert(entry), palette)
     end
 end
 
 ---@param settings Settings
 ---@param row ChoiceRow
 local function addChoiceRow(settings, row)
-    local entries, valueById = Choices.Sorted(row.choices)
     view:AddText({ text = row.label, width = LABEL_WIDTH })
-    view:AddComboBox({
-        inline = true,
-        width = CHOICE_WIDTH,
-        entries = entries,
-        selectedID = Choices.IdFor(valueById, settings[row.setting]),
-        onChange = guarded(function(_, id, _, eventType)
-            if isSelection(eventType) then
-                change(settings, row.setting, valueById[id])
-            end
-        end),
-    })
+    addChoiceControl(settings, row.setting, row.choices, nil, CHOICE_WIDTH)
 end
 
 ---@param component any

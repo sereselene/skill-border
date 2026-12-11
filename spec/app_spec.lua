@@ -109,6 +109,22 @@ describe("app", function()
         end
     )
 
+    it("shows a card background from the Logic handler, and restores it on shutdown", function()
+        FakeClient.InstallDatabase({
+            skill_border_card_backgrounds = { value = 1 },
+            skill_border_card_sprite_200m = { value = "STATS_BACKGROUND_MEMBERS_BUTTON_0" },
+        })
+        FakeClient.InstallSpriteIds({ STATS_BACKGROUND_MEMBERS_BUTTON_0 = 16606 })
+        local tab = FakeClient.InstallSkillsTab()
+        App.Setup()
+        for _ = 1, 25 do
+            handlers.Logic()
+        end
+        assert.are.equal(16606, tab.cards[0].spriteID)
+        App.Shutdown()
+        assert.are.equal(14833, tab.cards[0].spriteID)
+    end)
+
     it("unsubscribes and forgets every milestone on shutdown", function()
         App.Setup()
         App.Shutdown()

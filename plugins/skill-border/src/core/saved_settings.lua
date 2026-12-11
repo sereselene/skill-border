@@ -15,6 +15,9 @@ local SettingDefinitions = require("src/data/setting_definitions")
 ---@field borderInset integer pixels
 ---@field borderThickness integer pixels
 ---@field animation string "off", "milestone200m" or "everyMilestone"
+---@field cardBackgrounds boolean
+---@field cardSprites table<MilestoneId, string> a card sprite's name in the game, or "game" for the game's own
+---@field cardTints table<MilestoneId, integer> 0xRRGGBB added over the card, 0x000000 for none
 
 local SavedSettings = {}
 

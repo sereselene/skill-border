@@ -1,4 +1,6 @@
 local BorderLayer = require("src/ui/border_layer")
+local CardSpriteIds = require("src/core/card_sprite_ids")
+local Choices = require("src/core/choices")
 local FakeClient = require("spec/support/fake_client")
 local SavedSettings = require("src/core/saved_settings")
 local SettingsPage = require("src/ui/settings_page")
@@ -37,6 +39,16 @@ describe("settings page", function()
         return nil
     end
 
+    ---@param dropdown table
+    ---@return string[] labels every entry the dropdown lists
+    local function labels(dropdown)
+        local listed = {}
+        for _, entry in ipairs(dropdown.options.entries) do
+            table.insert(listed, entry.label)
+        end
+        return listed
+    end
+
     ---@param picker table
     ---@param colour integer packed 0xRRGGBBAA, as the picker gives it
     local function accept(picker, colour)
@@ -48,6 +60,8 @@ describe("settings page", function()
         held =
             FakeClient.InstallDatabase({ skill_border_milestone_colour_120 = { value = 0x123abc } })
         settings = SavedSettings.Load()
+        FakeClient.InstallSpriteIds({ STATS_BACKGROUND_MEMBERS_BUTTON_0 = 16606 })
+        CardSpriteIds.Load()
         views = FakeClient.InstallSettingsView()
         spy.on(BorderLayer, "MarkChanged")
         SettingsPage.Open({ width = 400, height = 300 }, settings)
@@ -68,7 +82,7 @@ describe("settings page", function()
             assert.are.equal(0xa7b0baff, view.pickers[1].value)
             assert.are.equal("Custom", shown(view.dropdowns[3]))
             assert.are.equal(0x123abcff, view.pickers[3].value)
-            assert.are.equal("0 pixels, on the edge", shown(view.dropdowns[22]))
+            assert.are.equal("0 pixels, on the edge", shown(view.dropdowns[32]))
         end
     )
 
@@ -121,7 +135,7 @@ describe("settings page", function()
     end)
 
     it("saves the inset picked", function()
-        pick(view.dropdowns[22], "2 pixels in")
+        pick(view.dropdowns[32], "2 pixels in")
         assert.are.same({ value = 2 }, held.skill_border_border_inset)
         assert.are.equal(2, settings.borderInset)
     end)
@@ -131,16 +145,13 @@ describe("settings page", function()
         package.loaded["src/data/settings_options"] = nil
         package.loaded["src/ui/settings_page"] = nil
         require("src/ui/settings_page").Open({ width = 400, height = 300 }, settings)
-        local dropdown = views[2].dropdowns[21]
-        local names, labels = {}, {}
+        local dropdown = views[2].dropdowns[31]
+        local names = {}
         for _, style in pairs(Styles.BY_ID) do
             table.insert(names, style.name)
         end
-        for _, entry in ipairs(dropdown.options.entries) do
-            table.insert(labels, entry.label)
-        end
         table.sort(names)
-        assert.are.same(names, labels)
+        assert.are.same(names, labels(dropdown))
         assert.are.equal("Original", shown(dropdown))
         pick(dropdown, "Ombre")
         assert.are.same({ value = "ombre" }, held.skill_border_style)
@@ -152,7 +163,7 @@ describe("settings page", function()
     end)
 
     it("saves the thickness picked", function()
-        pick(view.dropdowns[23], "3 pixels")
+        pick(view.dropdowns[33], "3 pixels")
         assert.are.same({ value = 3 }, held.skill_border_border_thickness)
         assert.are.equal(3, settings.borderThickness)
         assert.spy(BorderLayer.MarkChanged).was_called(1)
@@ -167,20 +178,20 @@ describe("settings page", function()
         assert.are.equal(0xabcdef, settings.categoryColours.elite)
         assert.is_nil(held.skill_border_milestone_colour_99)
         assert.spy(BorderLayer.MarkChanged).was_called(2)
-        pick(view.dropdowns[21], "Rainbow by category")
+        pick(view.dropdowns[31], "Rainbow by category")
         assert.are.same({ value = "category" }, held.skill_border_style)
     end)
 
     it("saves the animation picked", function()
-        assert.are.equal("200m only", shown(view.dropdowns[24]))
-        pick(view.dropdowns[24], "Every milestone")
+        assert.are.equal("200m only", shown(view.dropdowns[34]))
+        pick(view.dropdowns[34], "Every milestone")
         assert.are.same({ value = "everyMilestone" }, held.skill_border_animation)
         assert.are.equal("everyMilestone", settings.animation)
         assert.spy(BorderLayer.MarkChanged).was_called(1)
     end)
 
     it("saves a 99 start and a 200m end on their Ombre rows under their own keys", function()
-        assert.are.equal(5, #view.checkboxes)
+        assert.are.equal(6, #view.checkboxes)
         pick(view.dropdowns[6], "Gold")
         accept(view.pickers[15], 0xabcdefff)
         assert.are.same({ value = 0xd4a93c }, held.skill_border_ombre_start_colour_99)
@@ -194,6 +205,33 @@ describe("settings page", function()
         assert.is_nil(held.skill_border_milestone_colour_99)
         assert.is_nil(held.skill_border_milestone_colour_200m)
         assert.spy(BorderLayer.MarkChanged).was_called(2)
+    end)
+
+    it("saves the card switch, a card sprite and a tint under their own keys", function()
+        view.checkboxes[6].options.onChange(nil, {}, nil, true)
+        pick(view.dropdowns[21], "Gold")
+        assert.are.equal("None", shown(view.dropdowns[22]))
+        pick(view.dropdowns[30], "Gold")
+        assert.are.same({ value = 1 }, held.skill_border_card_backgrounds)
+        assert.are.same(
+            { value = "STATS_BACKGROUND_MEMBERS_BUTTON_0" },
+            held.skill_border_card_sprite_99
+        )
+        assert.are.same({ value = 0xd4a93c }, held.skill_border_card_tint_200m)
+        assert.are.equal(0xd4a93cff, view.pickers[25].value)
+        pick(view.dropdowns[30], "None")
+        assert.are.same({ value = 0x000000 }, held.skill_border_card_tint_200m)
+        assert.are.equal(0x000000ff, view.pickers[25].value)
+        assert.is_true(settings.cardBackgrounds)
+        assert.spy(BorderLayer.MarkChanged).was_called(4)
+    end)
+
+    it("lists only the card sprites the client knows, and None only on the tint rows", function()
+        assert.are.same({ "Game default", "Gold" }, labels(view.dropdowns[21]))
+        for position = 1, 20 do
+            assert.is_nil(Choices.IdFor(labels(view.dropdowns[position]), "None"))
+        end
+        assert.is_not_nil(Choices.IdFor(labels(view.dropdowns[22]), "None"))
     end)
 
     it("destroys the old page when opened again, and the page on close", function()

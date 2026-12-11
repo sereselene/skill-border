@@ -1,5 +1,5 @@
 --[[
-Stand ins for the client's Player, Event and PersistentDB, so specs run outside the game.
+Stand ins for the client's Player, Event, PersistentDB, sprite names and Skills tab, so specs run outside the game.
 ]]
 
 local FakeClient = {}
@@ -7,13 +7,21 @@ local FakeClient = {}
 ---@class FakePlayer
 ---@field available boolean whether a player is logged in
 ---@field experienceBySkillId table<integer, any> what GetXPUncapped gives for each skill id
+---@field boostBySkillId table<integer, integer> how far each skill is boosted, or drained when below 0
 
 ---@param experienceBySkillId table<integer, any>
 ---@param available boolean
 ---@return FakePlayer player change its fields to change what the client reports
 function FakeClient.InstallPlayer(experienceBySkillId, available)
-    local player = { available = available, experienceBySkillId = experienceBySkillId }
+    local player =
+        { available = available, experienceBySkillId = experienceBySkillId, boostBySkillId = {} }
     _G.Player = {
+        GetLevelCapped = function(_skillId)
+            return 99
+        end,
+        GetLevelGameplay = function(skillId)
+            return 99 + (player.boostBySkillId[skillId] or 0)
+        end,
         IsAvailable = function()
             return player.available
         end,
@@ -40,6 +48,17 @@ function FakeClient.InstallDatabase(records)
         end,
     }
     return held
+end
+
+---@param idByName table<string, integer> each sprite the client knows, by name
+function FakeClient.InstallSpriteIds(idByName)
+    _G.id = {
+        Sprite = setmetatable(idByName, {
+            __index = function()
+                return -1
+            end,
+        }),
+    }
 end
 
 ---@return table<string, function> handlers each subscribed handler, by event name
@@ -76,6 +95,26 @@ end
 ---@field grid table the tile grid, with its place, size, scroll, visibility and screen position
 ---@field tiles table<integer, table> each tile by dynamic id, three to a row
 ---@field canvases FakeCanvas[] every canvas created, oldest first
+---@field cards table<integer, FakeCard> each card sprite by dynamic id, the same as the tile's
+
+---@class FakeCard
+---@field spriteID integer
+---@field rgba integer
+---@field writes table[] every field the plugin wrote, as { field, value }, oldest first
+---@field component table what the plugin is given, which records each write
+
+---@return FakeCard card set its fields to change it as the game would
+local function newCard()
+    local card = { spriteID = 14833, rgba = 0x000000FF, writes = {} }
+    card.component = setmetatable({}, {
+        __index = card,
+        __newindex = function(_, field, value)
+            table.insert(card.writes, { field, value })
+            card[field == "sprite" and "spriteID" or field] = value
+        end,
+    })
+    return card
+end
 
 local CANVAS_METHODS = {
     SetPos = function(_canvas, _x, _y) end,
@@ -112,7 +151,8 @@ end
 ---@return FakeSkillsTab tab change its fields to change what the client reports
 function FakeClient.InstallSkillsTab()
     local tabParent = {}
-    local tab = { loaded = true, tiles = {}, canvases = {} }
+    local tab = { loaded = true, tiles = {}, canvases = {}, cards = {} }
+    local cardComponents = {}
     tab.grid = {
         x = 5,
         y = 30,
@@ -129,9 +169,12 @@ function FakeClient.InstallSkillsTab()
             height = 27,
             xyGlobal = { x = 105 + tileId % 3 * 60, y = 130 + tileId // 3 * 27 },
         }
+        tab.cards[tileId] = newCard()
+        cardComponents[tileId] = tab.cards[tileId].component
     end
     local componentByStaticId = { [1] = tabParent, [7] = tab.grid }
-    local childrenByIds = { [1] = { [1] = tab.canvases }, [7] = { [0] = tab.tiles } }
+    local childrenByIds =
+        { [1] = { [1] = tab.canvases }, [2] = { [0] = cardComponents }, [7] = { [0] = tab.tiles } }
     _G.ui = {
         Canvas = "Canvas",
         Interfaces = {
@@ -246,6 +289,7 @@ function FakeClient.RemoveAll()
     _G.Event = nil
     _G.ui = nil
     _G.prettyui = nil
+    _G.id = nil
 end
 
 return FakeClient
