@@ -12,10 +12,9 @@ local SettingsOptions = require("src/data/settings_options")
 
 local SettingsPage = {}
 
-local LABEL_WIDTH = 170
+local LABEL_WIDTH = 100
 local COLOUR_WIDTH = 110
 local MOST_COLOURS_AT_FULL_WIDTH = 2
-local NARROW_LABEL_WIDTH = 100
 local NARROW_COLOUR_WIDTH = 90
 local CHOICE_WIDTH = 180
 local CARD_WIDTH = 140
@@ -272,11 +271,11 @@ end
 ---@param row ColourRow
 local function addColourRow(host, settings, row)
     local entry = row.entry
-    local labelWidth, colourWidth = LABEL_WIDTH, COLOUR_WIDTH
+    local colourWidth = COLOUR_WIDTH
     if #row.colourSettings > MOST_COLOURS_AT_FULL_WIDTH then
-        labelWidth, colourWidth = NARROW_LABEL_WIDTH, NARROW_COLOUR_WIDTH
+        colourWidth = NARROW_COLOUR_WIDTH
     end
-    host:AddText({ text = row.label, width = labelWidth })
+    host:AddText({ text = row.label, width = LABEL_WIDTH })
     if row.cardSpriteSetting ~= nil then
         local choices = CardSpriteIds.Known(assert(row.cardSpriteChoices))
         addChoiceControl(host, settings, row.cardSpriteSetting, choices, entry, CARD_WIDTH)

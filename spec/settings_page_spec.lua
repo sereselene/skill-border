@@ -473,12 +473,17 @@ describe("settings page", function()
         assert.are.equal("150", page(BORDERS).checkboxes[1].choices[4].text)
         assert.are.same({ text = "150", width = 100 }, page(STYLE).texts[9])
         assert.are.equal("150", page(STYLE).checkboxes[1].choices[4].text)
-        assert.are.same({ text = "Level 150", width = 170 }, page(CARDS).texts[5])
+        assert.are.same({ text = "Level 150", width = 100 }, page(CARDS).texts[5])
     end)
 
-    it("fits three colours a milestone on one line with a narrower label and dropdowns", function()
+    it("fits three colours a milestone on one line with narrower dropdowns", function()
         local colours = page(STYLE)
         assert.are.same({ text = "99", width = 100 }, colours.texts[6])
+        local others =
+            { page(BORDERS).texts[1], colours.texts[5], colours.texts[6], page(CARDS).texts[5] }
+        for _, label in ipairs(others) do
+            assert.are.equal(colours.texts[1].width, label.width)
+        end
         for position = 3, 5 do
             assert.are.equal(90, colours.dropdowns[position].options.width)
         end
@@ -510,7 +515,7 @@ describe("settings page", function()
         assert.are.same(small, style.texts[2])
         small.text = "Each style moves its own way."
         assert.are.same(small, style.texts[4])
-        assert.are.same({ text = "Style", width = 170 }, style.texts[1])
+        assert.are.same({ text = "Style", width = 100 }, style.texts[1])
         assert.are.same({}, printed)
     end)
 
@@ -662,7 +667,10 @@ describe("settings page", function()
         }, radio.choices)
         assert.is_true(radio.options.inline)
         assert.are.equal("milestone", radio.options.selectedValue)
-        assert.are.same({ text = "Colour by", width = 170 }, page(STYLE).texts[5])
+        assert.are.same({ text = "Colour by", width = 100 }, page(STYLE).texts[5])
+        assert.are.equal(page(STYLE).texts[6].width, page(STYLE).texts[5].width)
+        assert.are.same({ text = "Style", width = 100 }, page(STYLE).texts[1])
+        assert.are.same({ text = "Animation", width = 100 }, page(STYLE).texts[3])
         choose(radio, "Skill category")
         assert.are.same({ value = "category" }, held.skill_border_colour_by)
         assert.are.equal("category", settings.colourBy)
