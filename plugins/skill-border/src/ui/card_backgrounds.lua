@@ -6,6 +6,7 @@ local BorderLayer = require("src/ui/border_layer")
 local CardLooks = require("src/data/card_looks")
 local CardSpriteIds = require("src/core/card_sprite_ids")
 local Colour = require("src/core/colour")
+local Milestones = require("src/core/milestones")
 local Safe = require("src/core/safe")
 local SkillXp = require("src/core/skill_xp")
 local Skills = require("src/data/skills")
@@ -30,17 +31,14 @@ local function resetCards()
 end
 
 ---@param milestone MilestoneId|nil
+---@param category CategoryId
 ---@param settings Settings
 ---@param boostedOrDrained boolean
 ---@return integer|nil sprite the card sprite to show, nil for the game's own
 ---@return integer|nil rgba the tint to show, nil to leave the game's
-local function lookFor(milestone, settings, boostedOrDrained)
-    if
-        boostedOrDrained
-        or not settings.cardBackgrounds
-        or milestone == nil
-        or not settings.milestonesShown[milestone]
-    then
+local function lookFor(milestone, category, settings, boostedOrDrained)
+    milestone = Milestones.Shown(milestone, category, settings.milestonesShown)
+    if boostedOrDrained or not settings.cardBackgrounds or milestone == nil then
         return nil, nil
     end
     local tint = settings.cardTints[milestone]
@@ -94,7 +92,8 @@ local function applyAll(milestoneBySkillId, settings)
             local boostedOrDrained = SkillXp.BoostedOrDrained(skillId)
             local sprite, rgba = nil, nil
             if settings ~= nil then
-                sprite, rgba = lookFor(milestoneBySkillId[skillId], settings, boostedOrDrained)
+                local milestone = milestoneBySkillId[skillId]
+                sprite, rgba = lookFor(milestone, skill.category, settings, boostedOrDrained)
             end
             applySprite(card, skill.tileId, sprite)
             applyRgba(card, skill.tileId, rgba, boostedOrDrained)

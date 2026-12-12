@@ -3,6 +3,7 @@ Turns a skill's milestone and category and the settings into what to draw, using
 ]]
 
 local Colour = require("src/core/colour")
+local Milestones = require("src/core/milestones")
 local Styles = require("src/data/styles")
 
 ---@class GlowPaint
@@ -90,12 +91,13 @@ local function fillFor(look, cycling)
     return look.fill, look.colours, look.glow and look.glow.colour
 end
 
----@param milestone MilestoneId|nil
+---@param milestone MilestoneId|nil the highest reached, painted as the highest ticked at or below it
 ---@param settings Settings
 ---@param category CategoryId
 ---@return Paint|nil paint nil when the skill gets no border
 function Paint.ForMilestone(milestone, settings, category)
-    if milestone == nil or not settings.milestonesShown[milestone] then
+    milestone = Milestones.Shown(milestone, category, settings.milestonesShown)
+    if milestone == nil then
         return nil
     end
     local style = Styles.BY_ID[settings.style]

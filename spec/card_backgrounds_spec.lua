@@ -95,6 +95,15 @@ describe("card backgrounds", function()
         end
     )
 
+    it("gives a card at a hidden milestone the look of the one its border falls back to", function()
+        settings.milestonesShown["200m"] = false
+        for _ = 1, 25 do
+            CardBackgrounds.Update({ [0] = "200m", [26] = "200m" }, settings)
+        end
+        assert.are.same({ { "sprite", GOLD_LIGHT } }, invention.writes)
+        assert.are.same({}, attack.writes)
+    end)
+
     it(
         "gives a boosted or drained card the game's sprite without writing its rgba, then the look returns",
         function()

@@ -56,4 +56,26 @@ describe("milestones", function()
     it("goes by XP, so Invention at the standard 99 XP has no milestone", function()
         assert.is_nil(Milestones.Reached(invention, 13034431))
     end)
+
+    it("shows the highest ticked milestone at or below the one reached, on its curve", function()
+        local function shown(reached, category, unticked)
+            local ticked = {}
+            for _, row in ipairs(XpTable.MILESTONES) do
+                ticked[row.milestone] = true
+            end
+            for _, milestone in ipairs(unticked) do
+                ticked[milestone] = false
+            end
+            return Milestones.Shown(reached, category, ticked)
+        end
+        assert.are.equal("200m", shown("200m", "elite", {}))
+        assert.are.equal("150", shown("200m", "elite", { "200m" }))
+        assert.are.equal("120", shown("200m", "elite", { "150", "200m" }))
+        assert.are.equal("120", shown("150", "elite", { "150" }))
+        assert.are.equal("120", shown("200m", "combat", { "200m" }))
+        assert.are.equal("99", shown("99", "combat", {}))
+        assert.is_nil(shown("99", "combat", { "99" }))
+        assert.is_nil(shown("200m", "elite", { "99", "110", "120", "150", "200m" }))
+        assert.is_nil(shown(nil, "combat", {}))
+    end)
 end)

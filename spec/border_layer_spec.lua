@@ -618,8 +618,9 @@ describe("border layer", function()
         assert.are.equal(redraws + 1, canvas.draws)
     end)
 
-    it("draws nothing at a hidden milestone, even when ticked in Animate at", function()
+    it("draws a hidden 200m as 120 and a hidden 99 as nothing, even when animated", function()
         settings.style = "glow"
+        settings.milestonesShown["99"] = false
         settings.milestonesShown["200m"] = false
         animateAt(EVERY_MILESTONE)
         for _, animation in ipairs({ "default", "colourPulse" }) do
@@ -628,9 +629,9 @@ describe("border layer", function()
             tick(2)
             assert.are.same({}, rectangles())
             local animated = rectangles(animationCanvas())
-            assert.are.equal(2 * 4, #animated)
+            assert.are.equal(4 * 4, #animated)
             for _, rectangle in ipairs(animated) do
-                assert.is_true(rectangle[1] < 60)
+                assert.is_true(rectangle[1] >= 60)
             end
         end
     end)
