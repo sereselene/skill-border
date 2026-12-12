@@ -29,6 +29,7 @@ local XpTable = require("src/data/xp_table")
 ---@field label string
 ---@field setting string the setting the row saves
 ---@field choices Choice[]
+---@field descriptions table<any, string>|nil by value, a line under the dropdown describing the saved choice, nil for none
 
 ---@class Switch
 ---@field label string
@@ -106,9 +107,16 @@ end
 ---@param label string
 ---@param setting string
 ---@param choices Choice[]
+---@param descriptions table<any, string>|nil
 ---@return ChoiceRow
-local function choiceRow(label, setting, choices)
-    return { kind = "choice", label = label, setting = setting, choices = choices }
+local function choiceRow(label, setting, choices, descriptions)
+    return {
+        kind = "choice",
+        label = label,
+        setting = setting,
+        choices = choices,
+        descriptions = descriptions,
+    }
 end
 
 ---@type SettingCondition
@@ -221,10 +229,18 @@ SettingsOptions.TABS = {
         sections = {
             {
                 rows = {
-                    choiceRow("Style", "style", styleChoices),
+                    choiceRow("Style", "style", styleChoices, {
+                        solid = "One solid colour.",
+                        glow = "A glow that gets stronger with each milestone.",
+                        ombre = "A smooth blend of two colours.",
+                        mastery = "Gains colour with each milestone, ending in a rainbow at 200m.",
+                    }),
                     choiceRow("Animation", "animation", {
                         { label = "Default", value = "default" },
                         { label = "Colour pulse", value = PULSE_ON.value },
+                    }, {
+                        default = "Each style moves its own way.",
+                        colourPulse = "Fades through colours 1, 2 and 3.",
                     }),
                 },
             },
@@ -250,9 +266,6 @@ SettingsOptions.TABS = {
                             { label = "Skill category", value = "category" },
                         },
                     },
-                    textRow(
-                        "Colour 1 is the border colour. Ombre blends colours 1 and 2. Colour pulse fades through 1, 2 and 3."
-                    ),
                 },
             },
             { shownWhen = { setting = "colourBy", value = "milestone" }, rows = milestoneRows },

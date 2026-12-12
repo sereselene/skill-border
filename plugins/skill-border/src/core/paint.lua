@@ -54,11 +54,9 @@ end
 ---@param reference ColourRef
 ---@return integer packed the colour the reference names, for this milestone and category
 local function resolve(settings, milestone, category, reference)
-    local rgb = reference.rgb
-    if reference.from then
-        rgb = savedColour(settings, reference.from, milestone, category)
-    end
-    return Colour.Opaque(assert(rgb))
+    return Colour.Opaque(
+        reference.rgb or savedColour(settings, reference.from, milestone, category)
+    )
 end
 
 ---@param style Style

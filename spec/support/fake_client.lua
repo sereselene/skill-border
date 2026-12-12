@@ -246,6 +246,7 @@ end
 ---@class FakeSettingsView
 ---@field titles string[] each AddTitle's text, in order
 ---@field texts any[] each AddText's text or options, in order
+---@field shownTexts table[] each ui.Text AddText returned, whose content the page may change later
 ---@field checkboxes table[] each AddCheckboxButton's choices and options, in order
 ---@field radios table[] each AddRadioButton's choices and options, in order
 ---@field dropdowns table[] each AddComboBox, with its options, selected id and whether it's disabled
@@ -261,6 +262,7 @@ local function newSettingsHost(methods)
     return setmetatable({
         titles = {},
         texts = {},
+        shownTexts = {},
         checkboxes = {},
         radios = {},
         dropdowns = {},
@@ -276,6 +278,10 @@ local SECTION_METHODS = {
     end,
     AddText = function(view, textOrOptions)
         table.insert(view.texts, textOrOptions)
+        local text =
+            { content = type(textOrOptions) == "table" and textOrOptions.text or textOrOptions }
+        table.insert(view.shownTexts, text)
+        return text
     end,
     AddCheckboxButton = function(view, choices, options)
         table.insert(view.checkboxes, { choices = choices, options = options })

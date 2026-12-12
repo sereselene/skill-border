@@ -218,8 +218,10 @@ end
 ---@param choices Choice[]
 ---@param entry string|nil the entry it saves, nil for a setting with one value
 ---@param width integer
-local function addChoiceControl(host, settings, setting, choices, entry, width)
+---@param descriptions table<any, string>|nil by value, a line under the dropdown kept to the saved choice, nil for none
+local function addChoiceControl(host, settings, setting, choices, entry, width, descriptions)
     local entries, valueById = Choices.Sorted(choices)
+    local description
     host:AddComboBox({
         inline = true,
         width = width,
@@ -229,8 +231,14 @@ local function addChoiceControl(host, settings, setting, choices, entry, width)
             if isSelection(eventType) then
                 change(settings, setting, valueById[id], entry)
             end
+            if descriptions and description then
+                description.content = descriptions[valueOf(settings, setting, entry)]
+            end
         end),
     })
+    if descriptions then
+        description = host:AddText(descriptions[valueOf(settings, setting, entry)])
+    end
 end
 
 ---@param host any
@@ -269,7 +277,7 @@ end
 ---@param row ChoiceRow
 local function addChoiceRow(host, settings, row)
     host:AddText({ text = row.label, width = LABEL_WIDTH })
-    addChoiceControl(host, settings, row.setting, row.choices, nil, CHOICE_WIDTH)
+    addChoiceControl(host, settings, row.setting, row.choices, nil, CHOICE_WIDTH, row.descriptions)
 end
 
 ---@param host any
