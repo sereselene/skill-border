@@ -6,7 +6,7 @@ local SavedSettings = require("src/core/saved_settings")
 local SettingsOptions = require("src/data/settings_options")
 local Styles = require("src/data/styles")
 
-local BORDERS, COLOURS, EFFECTS, CARDS = 1, 2, 3, 4
+local BORDERS, COLOURS, CARDS = 1, 2, 3
 
 describe("settings page", function()
     local SettingsPage
@@ -113,7 +113,7 @@ describe("settings page", function()
             assert.are.equal(0xa7b0baff, page(COLOURS).pickers[1].value)
             assert.are.equal("Custom", shown(page(COLOURS).dropdowns[3]))
             assert.are.equal(0x123abcff, page(COLOURS).pickers[3].value)
-            assert.are.equal("0 pixels, on the edge", shown(page(BORDERS).dropdowns[3]))
+            assert.are.equal("0 pixels, on the edge", shown(page(BORDERS).dropdowns[5]))
         end
     )
 
@@ -139,9 +139,8 @@ describe("settings page", function()
     end
 
     local BUILT = {
-        { 3, 0, 1, 0, {} },
-        { 20, 20, 0, 0, {} },
-        { 12, 10, 0, 0, {} },
+        { 5, 0, 1, 0, {} },
+        { 30, 30, 0, 0, {} },
         { 10, 5, 1, 0, {} },
     }
 
@@ -176,7 +175,7 @@ describe("settings page", function()
             assert.are.equal(1, #printed)
             assert.are.equal(1, printed[1]:find("Skill Border: Borders: ", 1, true))
             local expected = { table.unpack(BUILT) }
-            expected[BORDERS] = { 3, 0, 0, 0, {} }
+            expected[BORDERS] = { 5, 0, 0, 0, {} }
             assert.are.same(expected, builtCounts())
         end
     )
@@ -198,53 +197,92 @@ describe("settings page", function()
         end
     )
 
-    it("puts the colour group in use first, marked In use, with its rows under it", function()
-        for _, case in ipairs({
-            {
-                style = "ombre",
-                titles = { "Ombre colours (In use)", "Milestone colours", "Category colours" },
-                firstKey = "skill_border_ombre_start_colour_99",
-            },
-            {
-                style = "category",
-                titles = { "Category colours (In use)", "Milestone colours", "Ombre colours" },
-                firstKey = "skill_border_category_colour_combat",
-            },
-            {
-                style = "glow",
-                titles = { "Milestone colours", "Ombre colours", "Category colours" },
-                firstKey = "skill_border_milestone_colour_99",
-            },
+    it("orders Borders as Style, Effect, Animation, its line, Thickness and Inset", function()
+        local shownTexts = {}
+        for _, text in ipairs(page(BORDERS).texts) do
+            table.insert(shownTexts, type(text) == "table" and text.text or text)
+        end
+        assert.are.same({
+            "Style",
+            "Effect",
+            "Animation",
+            "Animation picks which milestones move. Effect picks how they move.",
+            "Thickness",
+            "Inset",
+        }, shownTexts)
+        for position, choice in ipairs({
+            { label = "Ombre", key = "skill_border_style" },
+            { label = "Colour cycle", key = "skill_border_effect" },
+            { label = "Every milestone", key = "skill_border_animation" },
+            { label = "3 pixels", key = "skill_border_border_thickness" },
+            { label = "2 pixels in", key = "skill_border_border_inset" },
         }) do
-            settings.style = case.style
-            SettingsPage.Open({ width = 400, height = 300 }, settings)
-            assert.are.same(case.titles, page(COLOURS).titles)
-            assert.are.same(BUILT, builtCounts())
-            pick(page(COLOURS).dropdowns[1], "Gold")
-            assert.are.same({ value = 0xd4a93c }, held[case.firstKey])
+            pick(page(BORDERS).dropdowns[position], choice.label)
+            assert.is_not_nil(held[choice.key])
         end
     end)
 
-    it("shows Cycle colours after the Effects choices, In use for Colour cycle", function()
+    it("puts every colour group in use first, marked In use, each with its rows", function()
+        local default =
+            { "Milestone colours", "Ombre colours", "Category colours", "Cycle colours" }
         for _, case in ipairs({
-            { effect = "styleDefault", titles = { "Cycle colours" } },
-            { effect = "colourCycle", titles = { "Cycle colours (In use)" } },
+            {
+                style = "ombre",
+                effect = "styleDefault",
+                titles = { "Ombre colours (In use)", default[1], default[3], default[4] },
+                keys = { [1] = "skill_border_ombre_start_colour_99" },
+            },
+            {
+                style = "category",
+                effect = "styleDefault",
+                titles = { "Category colours (In use)", default[1], default[2], default[4] },
+                keys = { [1] = "skill_border_category_colour_combat" },
+            },
+            {
+                style = "glow",
+                effect = "colourCycle",
+                titles = { "Cycle colours (In use)", default[1], default[2], default[3] },
+                keys = { [1] = "skill_border_cycle_colour_a_99" },
+            },
+            {
+                style = "ombre",
+                effect = "colourCycle",
+                titles = {
+                    "Ombre colours (In use)",
+                    "Cycle colours (In use)",
+                    default[1],
+                    default[3],
+                },
+                keys = {
+                    [1] = "skill_border_ombre_start_colour_99",
+                    [11] = "skill_border_cycle_colour_a_99",
+                    [21] = "skill_border_milestone_colour_99",
+                },
+            },
+            {
+                style = "glow",
+                effect = "styleDefault",
+                titles = default,
+                keys = { [1] = "skill_border_milestone_colour_99" },
+            },
         }) do
-            settings.effect = case.effect
+            settings.style, settings.effect = case.style, case.effect
             SettingsPage.Open({ width = 400, height = 300 }, settings)
-            assert.are.same(case.titles, page(EFFECTS).titles)
+            assert.are.same(case.titles, page(COLOURS).titles)
             assert.are.same(BUILT, builtCounts())
-            pick(page(EFFECTS).dropdowns[3], "Gold")
-            assert.are.same({ value = 0xd4a93c }, held.skill_border_cycle_colour_a_99)
+            for position, key in pairs(case.keys) do
+                pick(page(COLOURS).dropdowns[position], "Gold")
+                assert.are.same({ value = 0xd4a93c }, held[key])
+            end
         end
     end)
 
     it("starts on Borders, and opens again on the tab last shown", function()
         assert.are.equal(BORDERS, view.tabs.options.activeIndex)
-        view.tabs.options.onChange(view.tabs, EFFECTS, nil, page(EFFECTS))
+        view.tabs.options.onChange(view.tabs, CARDS, nil, page(CARDS))
         SettingsPage.Close()
         SettingsPage.Open({ width = 400, height = 300 }, settings)
-        assert.are.equal(EFFECTS, views[2].tabs.options.activeIndex)
+        assert.are.equal(CARDS, views[2].tabs.options.activeIndex)
     end)
 
     it(
@@ -288,7 +326,7 @@ describe("settings page", function()
     end)
 
     it("saves the inset picked", function()
-        pick(page(BORDERS).dropdowns[3], "2 pixels in")
+        pick(page(BORDERS).dropdowns[5], "2 pixels in")
         assert.are.same({ value = 2 }, held.skill_border_border_inset)
         assert.are.equal(2, settings.borderInset)
     end)
@@ -316,7 +354,7 @@ describe("settings page", function()
     end)
 
     it("saves the thickness picked", function()
-        pick(page(BORDERS).dropdowns[2], "3 pixels")
+        pick(page(BORDERS).dropdowns[4], "3 pixels")
         assert.are.same({ value = 3 }, held.skill_border_border_thickness)
         assert.are.equal(3, settings.borderThickness)
         assert.spy(BorderLayer.MarkChanged).was_called(1)
@@ -337,8 +375,8 @@ describe("settings page", function()
     end)
 
     it("saves the animation picked", function()
-        assert.are.equal("200m only", shown(page(EFFECTS).dropdowns[2]))
-        pick(page(EFFECTS).dropdowns[2], "Every milestone")
+        assert.are.equal("200m only", shown(page(BORDERS).dropdowns[3]))
+        pick(page(BORDERS).dropdowns[3], "Every milestone")
         assert.are.same({ value = "everyMilestone" }, held.skill_border_animation)
         assert.are.equal("everyMilestone", settings.animation)
         assert.spy(BorderLayer.MarkChanged).was_called(1)
@@ -365,11 +403,11 @@ describe("settings page", function()
     it(
         "saves the effect picked, and a 99 A and a 200m B cycle colour under their own keys",
         function()
-            local effects = page(EFFECTS)
-            assert.are.equal("Style default", shown(effects.dropdowns[1]))
-            pick(effects.dropdowns[1], "Colour cycle")
-            pick(effects.dropdowns[3], "Gold")
-            accept(effects.pickers[10], 0xabcdefff)
+            local borders, colours = page(BORDERS), page(COLOURS)
+            assert.are.equal("Style default", shown(borders.dropdowns[2]))
+            pick(borders.dropdowns[2], "Colour cycle")
+            pick(colours.dropdowns[21], "Gold")
+            accept(colours.pickers[30], 0xabcdefff)
             assert.are.same({ value = "colourCycle" }, held.skill_border_effect)
             assert.are.same({ value = 0xd4a93c }, held.skill_border_cycle_colour_a_99)
             assert.are.same({ value = 0xabcdef }, held.skill_border_cycle_colour_b_200m)
@@ -405,7 +443,7 @@ describe("settings page", function()
 
     it("lists only the card sprites the client knows, and None only on the tint rows", function()
         assert.are.same({ "Game default", "Gold" }, labels(page(CARDS).dropdowns[1]))
-        for _, host in ipairs({ page(BORDERS), page(COLOURS), page(EFFECTS) }) do
+        for _, host in ipairs({ page(BORDERS), page(COLOURS) }) do
             for _, dropdown in ipairs(host.dropdowns) do
                 assert.is_nil(Choices.IdFor(labels(dropdown), "None"))
             end

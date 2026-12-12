@@ -171,6 +171,16 @@ SettingsOptions.TABS = {
             {
                 rows = {
                     choiceRow("Style", "style", styleChoices),
+                    choiceRow("Effect", "effect", {
+                        { label = "Style default", value = "styleDefault" },
+                        { label = "Colour cycle", value = "colourCycle" },
+                    }),
+                    choiceRow("Animation", "animation", {
+                        { label = "Off", value = "off" },
+                        { label = "200m only", value = "milestone200m" },
+                        { label = "Every milestone", value = "everyMilestone" },
+                    }),
+                    textRow("Animation picks which milestones move. Effect picks how they move."),
                     choiceRow("Thickness", "borderThickness", {
                         { label = "1 pixel", value = 1 },
                         { label = "2 pixels", value = 2 },
@@ -208,25 +218,6 @@ SettingsOptions.TABS = {
                 heading = "Category colours",
                 usedWhen = { setting = "style", value = "category" },
                 rows = categoryRows,
-            },
-        },
-    },
-    {
-        label = "Effects",
-        sections = {
-            {
-                rows = {
-                    choiceRow("Effect", "effect", {
-                        { label = "Style default", value = "styleDefault" },
-                        { label = "Colour cycle", value = "colourCycle" },
-                    }),
-                    choiceRow("Animation", "animation", {
-                        { label = "Off", value = "off" },
-                        { label = "200m only", value = "milestone200m" },
-                        { label = "Every milestone", value = "everyMilestone" },
-                    }),
-                    textRow("Animation picks which milestones move. Effect picks how they move."),
-                },
             },
             {
                 heading = "Cycle colours",
