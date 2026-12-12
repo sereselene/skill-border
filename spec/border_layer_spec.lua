@@ -146,8 +146,8 @@ describe("border layer", function()
         "draws Ombre as side strips in its start and end colours, with gradient edges between",
         function()
             settings.style = "ombre"
-            settings.ombreStartColours["120"] = 0x112233
-            settings.ombreEndColours["120"] = 0x445566
+            settings.milestoneColours["120"] = 0x112233
+            settings.milestoneColours2["120"] = 0x445566
             milestones = { [0] = "120" }
             BorderLayer.Update(milestones, settings)
             assert.are.same({
@@ -163,8 +163,8 @@ describe("border layer", function()
 
     it("splits each edge into two meeting segments for 200m's start, end and start", function()
         settings.style = "ombre"
-        settings.ombreStartColours["200m"] = 0x112233
-        settings.ombreEndColours["200m"] = 0x445566
+        settings.milestoneColours["200m"] = 0x112233
+        settings.milestoneColours2["200m"] = 0x445566
         milestones = { [0] = "200m" }
         BorderLayer.Update(milestones, settings)
         assert.are.same({
@@ -182,8 +182,8 @@ describe("border layer", function()
     it("moves Ombre's strips and edges in at inset 2", function()
         settings.style = "ombre"
         settings.borderInset = 2
-        settings.ombreStartColours["120"] = 0x112233
-        settings.ombreEndColours["120"] = 0x445566
+        settings.milestoneColours["120"] = 0x112233
+        settings.milestoneColours2["120"] = 0x445566
         milestones = { [0] = "120" }
         BorderLayer.Update(milestones, settings)
         assert.are.same({
@@ -206,8 +206,8 @@ describe("border layer", function()
     it("draws Ombre's strips 3 thick, still meeting with no gap or overlap", function()
         settings.style = "ombre"
         settings.borderThickness = 3
-        settings.ombreStartColours["200m"] = 0x112233
-        settings.ombreEndColours["200m"] = 0x445566
+        settings.milestoneColours["200m"] = 0x112233
+        settings.milestoneColours2["200m"] = 0x445566
         milestones = { [0] = "200m" }
         BorderLayer.Update(milestones, settings)
         assert.are.same({
@@ -243,8 +243,7 @@ describe("border layer", function()
     it("moves every style in at inset 2 with thickness 3", function()
         settings.borderInset = 2
         settings.borderThickness = 3
-        settings.ombreStartColours["110"] = 0x112233
-        settings.ombreEndColours["110"] = 0x445566
+        settings.milestoneColours2["110"] = 0x445566
         milestones = { [0] = "110" }
         BorderLayer.Update(milestones, settings)
         assert.are.same(strips({ { 2, 2, 56, 23, 3, 0xc27a3fff } }), rectangles())
@@ -263,12 +262,12 @@ describe("border layer", function()
         BorderLayer.MarkChanged()
         BorderLayer.Update(milestones, settings)
         assert.are.same({
-            { 2, 5, 3, 17, 0x112233ff },
+            { 2, 5, 3, 17, 0xc27a3fff },
             { 55, 5, 3, 17, 0x445566ff },
         }, rectangles())
         assert.are.same({
-            { 2, 2, 56, 3, 0x112233ff, 0x445566ff },
-            { 2, 22, 56, 3, 0x112233ff, 0x445566ff },
+            { 2, 2, 56, 3, 0xc27a3fff, 0x445566ff },
+            { 2, 22, 56, 3, 0xc27a3fff, 0x445566ff },
         }, gradients())
     end)
 
@@ -484,8 +483,8 @@ describe("border layer", function()
         function()
             settings.style = "ombre"
             settings.animation = "milestone200m"
-            settings.ombreStartColours["200m"] = 0x112233
-            settings.ombreEndColours["200m"] = 0x445566
+            settings.milestoneColours["200m"] = 0x112233
+            settings.milestoneColours2["200m"] = 0x445566
             BorderLayer.Update(milestones, settings)
             local canvas = animationCanvas()
             local count = #canvas.gradients
@@ -510,8 +509,8 @@ describe("border layer", function()
     it("loops Ombre from start to end and back at 99 when every milestone animates", function()
         settings.style = "ombre"
         settings.animation = "everyMilestone"
-        settings.ombreStartColours["99"] = 0x112233
-        settings.ombreEndColours["99"] = 0x445566
+        settings.milestoneColours["99"] = 0x112233
+        settings.milestoneColours2["99"] = 0x445566
         milestones = { [0] = "99" }
         BorderLayer.Update(milestones, settings)
         local canvas = animationCanvas()
@@ -528,14 +527,13 @@ describe("border layer", function()
         assert.are.equal(0x112233ff, edge[#edge // 2][6])
     end)
 
-    it("cycles the border and its glow lines through colours 1, 2 and 3 every 200 ticks", function()
+    it("pulses the border and its glow lines through colours 1, 2 and 3 every 200 ticks", function()
         settings.style = "glow"
         settings.effect = "colourCycle"
         settings.animation = "milestone200m"
-        settings.milestoneColours["200m"] = 0x998877
-        settings.cycleColours1["200m"] = 0x102030
-        settings.cycleColours2["200m"] = 0x204060
-        settings.cycleColours3["200m"] = 0x203040
+        settings.milestoneColours["200m"] = 0x102030
+        settings.milestoneColours2["200m"] = 0x204060
+        settings.milestoneColours3["200m"] = 0x203040
         local canvas = animationCanvas
         local function colourAt(ticks)
             tick(ticks)
@@ -552,12 +550,13 @@ describe("border layer", function()
         assert.are.equal(0x203850, colourAt(33))
         assert.are.equal(0x203040, colourAt(34))
         assert.are.equal(0x102030, colourAt(66))
-        settings.cycleColours2["200m"] = 0x406080
+        settings.milestoneColours2["200m"] = 0x406080
         settings.milestoneColours["200m"] = 0x112233
         BorderLayer.MarkChanged()
-        assert.are.equal(0x102030, colourAt(1))
+        assert.are.equal(0x112233, colourAt(1))
         assert.are.equal(0x406080, colourAt(67))
         assert.are.equal(0x203040, colourAt(67))
+        assert.are.equal(0x112233, colourAt(66))
     end)
 
     it("draws a gradient style in one colour while it cycles", function()

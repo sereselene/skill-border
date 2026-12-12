@@ -111,8 +111,8 @@ describe("settings page", function()
             assert.is_true(page(BORDERS).checkboxes[1].choices[5].selected)
             assert.are.equal("Silver", shown(page(COLOURS).dropdowns[1]))
             assert.are.equal(0xa7b0baff, page(COLOURS).pickers[1].value)
-            assert.are.equal("Custom", shown(page(COLOURS).dropdowns[3]))
-            assert.are.equal(0x123abcff, page(COLOURS).pickers[3].value)
+            assert.are.equal("Custom", shown(page(COLOURS).dropdowns[7]))
+            assert.are.equal(0x123abcff, page(COLOURS).pickers[7].value)
             assert.are.equal("0 pixels, on the edge", shown(page(BORDERS).dropdowns[5]))
         end
     )
@@ -140,7 +140,7 @@ describe("settings page", function()
 
     local BUILT = {
         { 5, 0, 1, 0, {} },
-        { 35, 35, 0, 0, {} },
+        { 20, 20, 0, 0, {} },
         { 10, 5, 1, 0, {} },
     }
 
@@ -212,7 +212,7 @@ describe("settings page", function()
         }, shownTexts)
         for position, choice in ipairs({
             { label = "Ombre", key = "skill_border_style" },
-            { label = "Colour cycle", key = "skill_border_effect" },
+            { label = "Colour pulse", key = "skill_border_effect" },
             { label = "Every milestone", key = "skill_border_animation" },
             { label = "3 pixels", key = "skill_border_border_thickness" },
             { label = "2 pixels in", key = "skill_border_border_inset" },
@@ -223,40 +223,45 @@ describe("settings page", function()
     end)
 
     it("puts every colour group in use first, marked In use, each with its rows", function()
-        local default =
-            { "Milestone colours", "Ombre colours", "Category colours", "Cycle colours" }
+        local default = { "Milestone colours", "Category colours" }
         for _, case in ipairs({
             {
                 style = "ombre",
                 effect = "styleDefault",
-                titles = { "Ombre colours (In use)", default[1], default[3], default[4] },
-                keys = { [1] = "skill_border_ombre_start_colour_99" },
+                titles = default,
+                keys = {
+                    [1] = "skill_border_milestone_colour_99",
+                    [2] = "skill_border_milestone_colour_2_99",
+                    [16] = "skill_border_category_colour_combat",
+                },
             },
             {
                 style = "category",
                 effect = "styleDefault",
-                titles = { "Category colours (In use)", default[1], default[2], default[4] },
-                keys = { [1] = "skill_border_category_colour_combat" },
+                titles = { "Category colours (In use)", default[1] },
+                keys = {
+                    [1] = "skill_border_category_colour_combat",
+                    [6] = "skill_border_milestone_colour_99",
+                },
             },
             {
                 style = "glow",
                 effect = "colourCycle",
-                titles = { "Cycle colours (In use)", default[1], default[2], default[3] },
-                keys = { [1] = "skill_border_cycle_colour_1_99" },
+                titles = default,
+                keys = {
+                    [1] = "skill_border_milestone_colour_99",
+                    [2] = "skill_border_milestone_colour_2_99",
+                },
             },
             {
                 style = "ombre",
                 effect = "colourCycle",
-                titles = {
-                    "Ombre colours (In use)",
-                    "Cycle colours (In use)",
-                    default[1],
-                    default[3],
-                },
+                titles = default,
                 keys = {
-                    [1] = "skill_border_ombre_start_colour_99",
-                    [11] = "skill_border_cycle_colour_1_99",
-                    [26] = "skill_border_milestone_colour_99",
+                    [1] = "skill_border_milestone_colour_99",
+                    [3] = "skill_border_milestone_colour_3_99",
+                    [15] = "skill_border_milestone_colour_3_200m",
+                    [16] = "skill_border_category_colour_combat",
                 },
             },
             {
@@ -318,10 +323,10 @@ describe("settings page", function()
         assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_99)
         assert.are.equal("Gold", shown(milestones.dropdowns[1]))
         assert.spy(BorderLayer.MarkChanged).was_called(1)
-        accept(milestones.pickers[2], 0xabcdef80)
+        accept(milestones.pickers[4], 0xabcdef80)
         assert.are.same({ value = 0xabcdef }, held.skill_border_milestone_colour_110)
         assert.are.equal(0xabcdef, settings.milestoneColours["110"])
-        assert.are.equal("Custom", shown(milestones.dropdowns[2]))
+        assert.are.equal("Custom", shown(milestones.dropdowns[4]))
         assert.spy(BorderLayer.MarkChanged).was_called(2)
     end)
 
@@ -382,55 +387,148 @@ describe("settings page", function()
         assert.spy(BorderLayer.MarkChanged).was_called(1)
     end)
 
-    it("saves a 99 start and a 200m end on their Ombre rows under their own keys", function()
+    it("saves Ombre's 99 colour 1 and 200m colour 2 under their own keys", function()
         local colours = page(COLOURS)
         assert.are.equal(0, #colours.checkboxes)
-        pick(colours.dropdowns[6], "Gold")
-        accept(colours.pickers[15], 0xabcdefff)
-        assert.are.same({ value = 0xd4a93c }, held.skill_border_ombre_start_colour_99)
-        assert.are.same({ value = 0xabcdef }, held.skill_border_ombre_end_colour_200m)
-        assert.are.equal(0xd4a93c, settings.ombreStartColours["99"])
-        assert.are.equal(0xabcdef, settings.ombreEndColours["200m"])
-        assert.are.equal(0xd4a93cff, colours.pickers[6].value)
-        assert.are.equal("Custom", shown(colours.dropdowns[15]))
-        assert.is_nil(held.skill_border_ombre_end_colour_99)
-        assert.is_nil(held.skill_border_ombre_start_colour_200m)
-        assert.is_nil(held.skill_border_milestone_colour_99)
+        pick(page(BORDERS).dropdowns[1], "Ombre")
+        pick(colours.dropdowns[1], "Gold")
+        accept(colours.pickers[14], 0xabcdefff)
+        assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_99)
+        assert.are.same({ value = 0xabcdef }, held.skill_border_milestone_colour_2_200m)
+        assert.are.equal(0xd4a93c, settings.milestoneColours["99"])
+        assert.are.equal(0xabcdef, settings.milestoneColours2["200m"])
+        assert.are.equal(0xd4a93cff, colours.pickers[1].value)
+        assert.are.equal("Custom", shown(colours.dropdowns[14]))
+        assert.is_nil(held.skill_border_milestone_colour_2_99)
         assert.is_nil(held.skill_border_milestone_colour_200m)
-        assert.spy(BorderLayer.MarkChanged).was_called(2)
+        assert.is_nil(held.skill_border_milestone_colour_3_99)
+        assert.is_nil(held.skill_border_milestone_colour_3_200m)
+        assert.spy(BorderLayer.MarkChanged).was_called(3)
     end)
 
-    it(
-        "saves the effect picked, and a 99 colour 1 and a 200m colour 3 under their own keys",
-        function()
-            local borders, colours = page(BORDERS), page(COLOURS)
-            assert.are.equal("Style default", shown(borders.dropdowns[2]))
-            pick(borders.dropdowns[2], "Colour cycle")
-            pick(colours.dropdowns[21], "Gold")
-            accept(colours.pickers[35], 0xabcdefff)
-            assert.are.same({ value = "colourCycle" }, held.skill_border_effect)
-            assert.are.same({ value = 0xd4a93c }, held.skill_border_cycle_colour_1_99)
-            assert.are.same({ value = 0xabcdef }, held.skill_border_cycle_colour_3_200m)
-            assert.are.equal("colourCycle", settings.effect)
-            assert.are.equal(0xd4a93c, settings.cycleColours1["99"])
-            assert.are.equal(0xabcdef, settings.cycleColours3["200m"])
-            assert.is_nil(held.skill_border_ombre_start_colour_99)
-            assert.is_nil(held.skill_border_ombre_end_colour_200m)
-            assert.is_nil(held.skill_border_cycle_colour_3_99)
-            assert.is_nil(held.skill_border_cycle_colour_1_200m)
-            assert.is_nil(held.skill_border_milestone_colour_99)
-            assert.is_nil(held.skill_border_milestone_colour_200m)
-            assert.spy(BorderLayer.MarkChanged).was_called(3)
-        end
-    )
+    it("saves Colour pulse, and a 99 colour 2 and a 200m colour 3 under their own keys", function()
+        local borders, colours = page(BORDERS), page(COLOURS)
+        assert.are.equal("Style default", shown(borders.dropdowns[2]))
+        pick(borders.dropdowns[2], "Colour pulse")
+        pick(colours.dropdowns[2], "Gold")
+        accept(colours.pickers[15], 0xabcdefff)
+        assert.are.equal("Colour pulse", shown(borders.dropdowns[2]))
+        assert.are.same({ value = "colourCycle" }, held.skill_border_effect)
+        assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_2_99)
+        assert.are.same({ value = 0xabcdef }, held.skill_border_milestone_colour_3_200m)
+        assert.are.equal("colourCycle", settings.effect)
+        assert.are.equal(0xd4a93c, settings.milestoneColours2["99"])
+        assert.are.equal(0xabcdef, settings.milestoneColours3["200m"])
+        assert.is_nil(held.skill_border_category_colour_combat)
+        assert.is_nil(held.skill_border_category_colour_elite)
+        assert.is_nil(held.skill_border_milestone_colour_3_99)
+        assert.is_nil(held.skill_border_milestone_colour_2_200m)
+        assert.is_nil(held.skill_border_milestone_colour_99)
+        assert.is_nil(held.skill_border_milestone_colour_200m)
+        assert.spy(BorderLayer.MarkChanged).was_called(3)
+    end)
 
-    it("fits three cycle colours on one line with a narrower label and dropdowns", function()
+    it("labels 150 as 150 and Level 150, with no Invention", function()
+        assert.are.equal("150", page(BORDERS).checkboxes[1].choices[4].text)
+        assert.are.same({ text = "150", width = 100 }, page(COLOURS).texts[5])
+        assert.are.same({ text = "Level 150", width = 170 }, page(CARDS).texts[5])
+    end)
+
+    it("fits three colours a milestone on one line with a narrower label and dropdowns", function()
         local colours = page(COLOURS)
-        assert.are.same({ text = "99", width = 100 }, colours.texts[17])
-        for position = 21, 23 do
+        assert.are.same({ text = "99", width = 100 }, colours.texts[2])
+        for position = 1, 3 do
             assert.are.equal(90, colours.dropdowns[position].options.width)
         end
-        assert.are.equal(110, colours.dropdowns[1].options.width)
+        assert.are.equal(110, colours.dropdowns[16].options.width)
+    end)
+
+    it("explains the three milestone colours under their heading", function()
+        local colours = page(COLOURS)
+        assert.are.equal("Milestone colours", colours.titles[1])
+        assert.are.equal(
+            "Colour 1 is the border colour. Ombre blends colours 1 and 2."
+                .. " Colour pulse fades through 1, 2 and 3.",
+            colours.texts[1]
+        )
+        assert.are.same({ "Milestone colours", "Category colours" }, colours.titles)
+    end)
+
+    ---@param colour2 boolean whether colour 2 should be enabled
+    ---@param colour3 boolean whether colour 3 should be enabled
+    local function assertColoursEnabled(colour2, colour3)
+        local colours = page(COLOURS)
+        local enabled = { true, colour2, colour3 }
+        for row = 0, 4 do
+            for column = 1, 3 do
+                local position = row * 3 + column
+                assert.are.equal(not enabled[column], colours.dropdowns[position].disabled)
+                assert.are.equal(not enabled[column], colours.pickers[position].disabled)
+            end
+        end
+        for position = 16, 20 do
+            assert.is_false(colours.dropdowns[position].disabled)
+            assert.is_false(colours.pickers[position].disabled)
+        end
+    end
+
+    it("enables colour 2 for Ombre or Colour pulse and 3 for Colour pulse, live", function()
+        assertColoursEnabled(false, false)
+        pick(page(BORDERS).dropdowns[1], "Ombre")
+        assertColoursEnabled(true, false)
+        pick(page(BORDERS).dropdowns[2], "Colour pulse")
+        assertColoursEnabled(true, true)
+        pick(page(BORDERS).dropdowns[1], "Original")
+        assertColoursEnabled(true, true)
+        pick(page(BORDERS).dropdowns[2], "Style default")
+        assertColoursEnabled(false, false)
+        assert.are.equal(1, #views)
+    end)
+
+    it("opens with colours 2 and 3 enabled to match Style and Effect", function()
+        for _, case in ipairs({
+            { style = "solid", effect = "styleDefault", colour2 = false, colour3 = false },
+            { style = "ombre", effect = "styleDefault", colour2 = true, colour3 = false },
+            { style = "glow", effect = "colourCycle", colour2 = true, colour3 = true },
+            { style = "ombre", effect = "colourCycle", colour2 = true, colour3 = true },
+        }) do
+            settings.style, settings.effect = case.style, case.effect
+            SettingsPage.Open({ width = 400, height = 300 }, settings)
+            assertColoursEnabled(case.colour2, case.colour3)
+        end
+    end)
+
+    ---@param tabPage table
+    ---@param seen string[] gets every title, text, dropdown entry and checkbox the page shows
+    local function addShownText(tabPage, seen)
+        for _, title in ipairs(tabPage.titles) do
+            table.insert(seen, title)
+        end
+        for _, text in ipairs(tabPage.texts) do
+            table.insert(seen, type(text) == "table" and text.text or text)
+        end
+        for _, dropdown in ipairs(tabPage.dropdowns) do
+            table.move(labels(dropdown), 1, #dropdown.options.entries, #seen + 1, seen)
+        end
+        for _, group in ipairs(tabPage.checkboxes) do
+            for _, choice in ipairs(group.choices) do
+                table.insert(seen, choice.text)
+            end
+        end
+    end
+
+    it("shows no cycle wording and no Cycle colours group anywhere", function()
+        settings.effect = "colourCycle"
+        SettingsPage.Open({ width = 400, height = 300 }, settings)
+        local seen = {}
+        for index, tabPage in ipairs(views[#views].tabs.pages) do
+            table.insert(seen, views[#views].tabs.entries[index].text)
+            addShownText(tabPage, seen)
+        end
+        assert.is_true(#seen > 100)
+        for _, text in ipairs(seen) do
+            assert.is_nil(text:lower():find("cycle", 1, true), text)
+        end
     end)
 
     it("saves the card switch, a card sprite and a tint under their own keys", function()

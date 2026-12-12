@@ -45,6 +45,13 @@ local view = nil
 ---@type integer the tab shown when the page opens, kept while the plugin is loaded
 local shownTab = 1
 
+---@class ConditionalControl
+---@field control any a dropdown or colour picker
+---@field enabledWhen SettingCondition[] enabled while any one holds
+
+---@type ConditionalControl[] the mounted controls enabled only while one of their conditions holds
+local conditionalControls = {}
+
 ---@param handler function
 ---@return function guarded the handler, run through Safe.Call
 local function guarded(handler)
@@ -60,12 +67,56 @@ local function isSelection(eventType)
 end
 
 ---@param settings Settings
+---@param condition SettingCondition|nil
+---@return boolean holds false for no condition
+local function holds(settings, condition)
+    return condition ~= nil and settings[condition.setting] == condition.value
+end
+
+---@param settings Settings
+---@param conditions SettingCondition[]
+---@return boolean holds whether any one does
+local function anyHolds(settings, conditions)
+    for _, condition in ipairs(conditions) do
+        if holds(settings, condition) then
+            return true
+        end
+    end
+    return false
+end
+
+---@param control any
+---@param disabled boolean
+local function setDisabled(control, disabled)
+    control:SetDisabled(disabled)
+end
+
+---@param settings Settings
+local function refreshEnabled(settings)
+    for _, conditional in ipairs(conditionalControls) do
+        Safe.Call(setDisabled, conditional.control, not anyHolds(settings, conditional.enabledWhen))
+    end
+end
+
+---@param enabledWhen SettingCondition[]|nil
+---@param ... any the controls it applies to
+local function trackEnabled(enabledWhen, ...)
+    if enabledWhen == nil then
+        return
+    end
+    for _, control in ipairs({ ... }) do
+        table.insert(conditionalControls, { control = control, enabledWhen = enabledWhen })
+    end
+end
+
+---@param settings Settings
 ---@param name string
 ---@param value any
 ---@param entry string|nil
 local function change(settings, name, value, entry)
     if SavedSettings.Set(settings, name, value, entry) then
         BorderLayer.MarkChanged()
+        refreshEnabled(settings)
     end
 end
 
@@ -100,6 +151,8 @@ end
 ---@param entry string the milestone or category it saves
 ---@param palette Palette the named colours it offers
 ---@param width integer the dropdown's
+---@return any dropdown
+---@return any picker
 local function addColourControl(host, settings, setting, entry, palette, width)
     local colours = settings[setting]
     local dropdown, picker
@@ -138,6 +191,7 @@ local function addColourControl(host, settings, setting, entry, palette, width)
             showSavedEntry()
         end),
     })
+    return dropdown, picker
 end
 
 ---@param host any the page or section the control goes in
@@ -183,8 +237,12 @@ local function addColourRow(host, settings, row)
         addChoiceControl(host, settings, row.cardSpriteSetting, choices, entry, CARD_WIDTH)
     end
     local palette = PALETTE_BY_CHOICES[row.colourChoices or SettingsOptions.COLOUR_CHOICES]
+    local enabledWhen = row.enabledWhen or {}
     for _, setting in ipairs(row.colourSettings) do
-        addColourControl(host, settings, setting, entry, palette, colourWidth)
+        trackEnabled(
+            enabledWhen[setting],
+            addColourControl(host, settings, setting, entry, palette, colourWidth)
+        )
     end
 end
 
@@ -224,21 +282,13 @@ local ROW_BUILDERS = {
     switches = addSwitchRow,
 }
 
----@param settings Settings
----@param section SettingsSection
----@return boolean inUse
-local function isInUse(settings, section)
-    local use = section.usedWhen
-    return use ~= nil and settings[use.setting] == use.value
-end
-
 ---@param page any
 ---@param settings Settings
 ---@param section SettingsSection
 local function addSection(page, settings, section)
     local heading = section.heading
     if heading ~= nil then
-        local inUse = isInUse(settings, section)
+        local inUse = holds(settings, section.usedWhen)
         page:AddTitle(inUse and string.format(SettingsOptions.IN_USE_LABEL, heading) or heading)
     end
     for _, row in ipairs(section.rows) do
@@ -252,7 +302,7 @@ end
 local function inUseFirst(settings, sections)
     local ordered, frontCount = {}, 0
     for _, section in ipairs(sections) do
-        if section.heading == nil or isInUse(settings, section) then
+        if section.heading == nil or holds(settings, section.usedWhen) then
             frontCount = frontCount + 1
             table.insert(ordered, frontCount, section)
         else
@@ -289,6 +339,7 @@ local function build(component, settings)
             Safe.CallNamed(tab.label, addSection, page, settings, section)
         end
     end
+    refreshEnabled(settings)
 end
 
 local function destroy()
@@ -307,6 +358,7 @@ function SettingsPage.Close()
         Safe.Call(destroy)
     end
     view = nil
+    conditionalControls = {}
 end
 
 return SettingsPage

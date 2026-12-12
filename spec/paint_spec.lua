@@ -41,32 +41,36 @@ describe("paint", function()
         end
     end)
 
-    it(
-        "runs Ombre from the saved start colour to the saved end colour, and back at 200m",
-        function()
-            settings.style = "ombre"
-            settings.ombreStartColours["120"] = 0x112233
-            settings.ombreEndColours["120"] = 0x445566
-            settings.ombreStartColours["200m"] = 0x778899
-            settings.ombreEndColours["200m"] = 0xaabbcc
-            local paint = assert(Paint.ForMilestone("120", settings, "combat"))
-            assert.are.equal("gradient", paint.fill)
-            assert.are.same({ 0x112233ff, 0x445566ff }, paint.colours)
-            assert.is_nil(paint.glow)
-            assert.are.same(
-                { 0x778899ff, 0xaabbccff, 0x778899ff },
-                Paint.ForMilestone("200m", settings, "combat").colours
-            )
-        end
-    )
-
-    it("keeps Ombre's colours and the milestone colours apart", function()
+    it("runs Ombre from colour 1 to colour 2, and back to colour 1 at 200m", function()
         settings.style = "ombre"
-        local ombre = Paint.ForMilestone("120", settings, "combat").colours
+        settings.milestoneColours["120"] = 0x112233
+        settings.milestoneColours2["120"] = 0x445566
+        settings.milestoneColours3["120"] = 0x998877
+        settings.milestoneColours["200m"] = 0x778899
+        settings.milestoneColours2["200m"] = 0xaabbcc
+        settings.milestoneColours3["200m"] = 0x998877
+        local paint = assert(Paint.ForMilestone("120", settings, "combat"))
+        assert.are.equal("gradient", paint.fill)
+        assert.are.same({ 0x112233ff, 0x445566ff }, paint.colours)
+        assert.is_nil(paint.glow)
+        assert.are.same(
+            { 0x778899ff, 0xaabbccff, 0x778899ff },
+            Paint.ForMilestone("200m", settings, "combat").colours
+        )
+    end)
+
+    it("changes Ombre with colours 1 and 2, never colour 3", function()
+        settings.style = "ombre"
+        local ombre = Paint.ForMilestone("120", settings, "combat")
+        settings.milestoneColours3["120"] = 0x654321
+        assert.are.same(ombre, Paint.ForMilestone("120", settings, "combat"))
         settings.milestoneColours["120"] = 0x123456
-        assert.are.same(ombre, Paint.ForMilestone("120", settings, "combat").colours)
-        settings.ombreStartColours["120"] = 0x654321
-        settings.ombreEndColours["120"] = 0x111111
+        assert.are.equal(0x123456ff, Paint.ForMilestone("120", settings, "combat").colours[1])
+        settings.milestoneColours2["120"] = 0x111111
+        assert.are.same(
+            { 0x123456ff, 0x111111ff },
+            Paint.ForMilestone("120", settings, "combat").colours
+        )
         for _, style in ipairs({ "solid", "glow" }) do
             settings.style = style
             assert.are.same({ 0x123456ff }, Paint.ForMilestone("120", settings, "combat").colours)
@@ -101,7 +105,7 @@ describe("paint", function()
         assert.are.equal("flow", Paint.ForMilestone("110", settings, "combat").animation)
     end)
 
-    it("cycles every style for Colour cycle, only where the Animation setting allows", function()
+    it("cycles every style for Colour pulse, only where the Animation setting allows", function()
         settings.effect = "colourCycle"
         for style in pairs(Styles.BY_ID) do
             settings.style = style
@@ -116,34 +120,35 @@ describe("paint", function()
         end
     end)
 
-    it(
-        "paints a cycling border and glow in colour 1, cycling through colours 1, 2 and 3",
-        function()
-            settings.effect = "colourCycle"
-            settings.style = "category"
-            settings.milestoneColours["200m"] = 0x998877
-            settings.cycleColours1["200m"] = 0x102030
-            settings.cycleColours2["200m"] = 0x204060
-            settings.cycleColours3["200m"] = 0x305070
-            local paint = assert(Paint.ForMilestone("200m", settings, "combat"))
-            assert.are.equal("solid", paint.fill)
-            assert.are.same({ 0x102030ff }, paint.colours)
-            assert.are.same({ 0x102030ff, 0x204060ff, 0x305070ff, 0x102030ff }, paint.cycle)
-            assert.are.same({ colour = 0x102030ff, strength = 3 }, paint.glow)
-        end
-    )
+    it("paints a pulsing border and glow in colour 1, pulsing through 1, 2 and 3", function()
+        settings.effect = "colourCycle"
+        settings.style = "category"
+        settings.categoryColours.combat = 0x998877
+        settings.milestoneColours["200m"] = 0x102030
+        settings.milestoneColours2["200m"] = 0x204060
+        settings.milestoneColours3["200m"] = 0x305070
+        local paint = assert(Paint.ForMilestone("200m", settings, "combat"))
+        assert.are.equal("solid", paint.fill)
+        assert.are.same({ 0x102030ff }, paint.colours)
+        assert.are.same({ 0x102030ff, 0x204060ff, 0x305070ff, 0x102030ff }, paint.cycle)
+        assert.are.same({ colour = 0x102030ff, strength = 3 }, paint.glow)
+    end)
 
-    it("keeps milestone colours and cycle colours apart", function()
+    it("uses colour 1 for the still border and the pulse, and 2 and 3 only to pulse", function()
         settings.style = "glow"
         settings.animation = "everyMilestone"
         local still = Paint.ForMilestone("99", settings, "combat")
-        settings.cycleColours1["99"] = 0x102030
-        settings.cycleColours2["99"] = 0x204060
+        settings.milestoneColours2["99"] = 0x204060
+        settings.milestoneColours3["99"] = 0x305070
         assert.are.same(still, Paint.ForMilestone("99", settings, "combat"))
+        settings.milestoneColours["99"] = 0x102030
+        local glow = assert(Paint.ForMilestone("99", settings, "combat"))
+        assert.are.same({ 0x102030ff }, glow.colours)
+        assert.are.equal(0x102030ff, assert(glow.glow).colour)
         settings.effect = "colourCycle"
-        local cycling = Paint.ForMilestone("99", settings, "combat")
-        settings.milestoneColours["99"] = 0x998877
-        assert.are.same(cycling, Paint.ForMilestone("99", settings, "combat"))
+        local pulse = assert(Paint.ForMilestone("99", settings, "combat"))
+        assert.are.same({ 0x102030ff }, pulse.colours)
+        assert.are.same({ 0x102030ff, 0x204060ff, 0x305070ff, 0x102030ff }, pulse.cycle)
     end)
 
     it("paints Rainbow by category in the skill's category colour and its shades", function()
@@ -177,7 +182,7 @@ describe("paint", function()
         assert.are.equal(0x5cc25cff, gathering.glow.colour)
     end)
 
-    it("leaves Rainbow by category alone when milestone or Ombre colours change", function()
+    it("leaves Rainbow by category alone when any milestone colour changes", function()
         settings.style = "category"
         local before = {}
         for _, row in ipairs(XpTable.MILESTONES) do
@@ -185,8 +190,8 @@ describe("paint", function()
         end
         for _, row in ipairs(XpTable.MILESTONES) do
             settings.milestoneColours[row.milestone] = 0x123456
-            settings.ombreStartColours[row.milestone] = 0x654321
-            settings.ombreEndColours[row.milestone] = 0x111111
+            settings.milestoneColours2[row.milestone] = 0x654321
+            settings.milestoneColours3[row.milestone] = 0x111111
         end
         for _, row in ipairs(XpTable.MILESTONES) do
             local milestone = row.milestone

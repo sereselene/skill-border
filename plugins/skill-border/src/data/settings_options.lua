@@ -22,6 +22,7 @@ local XpTable = require("src/data/xp_table")
 ---@field cardSpriteChoices Choice[]|nil that dropdown's choices, before dropping any the client doesn't know
 ---@field colourSettings string[] the colour settings it shows, left to right
 ---@field colourChoices Choice[]|nil the named colours its colour controls offer, nil for the usual ones
+---@field enabledWhen table<string, SettingCondition[]>|nil by colour setting, the conditions that enable its controls when any one holds, others always are enabled
 
 ---@class ChoiceRow
 ---@field kind "choice"
@@ -40,13 +41,13 @@ local XpTable = require("src/data/xp_table")
 
 ---@alias SettingsRow TextRow|ColourRow|ChoiceRow|SwitchRow
 
----@class SectionUse
----@field setting string the setting that puts the section in use
----@field value any the value that does
+---@class SettingCondition
+---@field setting string
+---@field value any the value the setting must have
 
 ---@class SettingsSection
 ---@field heading string|nil a title over the rows, nil for none
----@field usedWhen SectionUse|nil puts the section first among the headed ones, marked in use, when the setting has the value
+---@field usedWhen SettingCondition|nil puts the section first among the headed ones, marked in use, when the setting has the value
 ---@field rows SettingsRow[]
 
 ---@class SettingsTab
@@ -85,7 +86,7 @@ local MILESTONE_LABELS = {
     ["99"] = "99",
     ["110"] = "110",
     ["120"] = "120",
-    ["150"] = "150 (Invention)",
+    ["150"] = "150",
     ["200m"] = "200m XP",
 }
 
@@ -111,14 +112,25 @@ local function choiceRow(label, setting, choices)
     return { kind = "choice", label = label, setting = setting, choices = choices }
 end
 
+---@type SettingCondition
+local PULSE_ON = { setting = "effect", value = "colourCycle" }
+---@type SettingCondition
+local OMBRE_ON = { setting = "style", value = "ombre" }
+
+---@type table<string, SettingCondition[]>
+local MILESTONE_COLOURS_ENABLED_WHEN = {
+    milestoneColours2 = { OMBRE_ON, PULSE_ON },
+    milestoneColours3 = { PULSE_ON },
+}
+
 ---@type Switch[]
 local milestoneSwitches = {}
 ---@type SettingsRow[]
-local milestoneRows = { textRow("Used by Original and Glow.") }
----@type SettingsRow[]
-local ombreRows = {}
----@type SettingsRow[]
-local cycleRows = {}
+local milestoneRows = {
+    textRow(
+        "Colour 1 is the border colour. Ombre blends colours 1 and 2. Colour pulse fades through 1, 2 and 3."
+    ),
+}
 ---@type SettingsRow[]
 local cardRows = {
     {
@@ -133,12 +145,13 @@ for _, row in ipairs(XpTable.MILESTONES) do
     local shortLabel = MILESTONE_LABELS[milestone]
     local label = tonumber(milestone) and string.format(LEVEL_LABEL, shortLabel) or shortLabel
     table.insert(milestoneSwitches, { label = shortLabel, entry = milestone })
-    table.insert(milestoneRows, colourRow(label, milestone, { "milestoneColours" }))
-    table.insert(ombreRows, colourRow(label, milestone, { "ombreStartColours", "ombreEndColours" }))
-    table.insert(
-        cycleRows,
-        colourRow(shortLabel, milestone, { "cycleColours1", "cycleColours2", "cycleColours3" })
+    local milestoneRow = colourRow(
+        shortLabel,
+        milestone,
+        { "milestoneColours", "milestoneColours2", "milestoneColours3" }
     )
+    milestoneRow.enabledWhen = MILESTONE_COLOURS_ENABLED_WHEN
+    table.insert(milestoneRows, milestoneRow)
     local cardRow = colourRow(label, milestone, { "cardTints" })
     cardRow.cardSpriteSetting = "cardSprites"
     cardRow.cardSpriteChoices = CardLooks.SPRITE_CHOICES
@@ -176,7 +189,7 @@ SettingsOptions.TABS = {
                     choiceRow("Style", "style", styleChoices),
                     choiceRow("Effect", "effect", {
                         { label = "Style default", value = "styleDefault" },
-                        { label = "Colour cycle", value = "colourCycle" },
+                        { label = "Colour pulse", value = PULSE_ON.value },
                     }),
                     choiceRow("Animation", "animation", {
                         { label = "Off", value = "off" },
@@ -213,19 +226,9 @@ SettingsOptions.TABS = {
         sections = {
             { heading = "Milestone colours", rows = milestoneRows },
             {
-                heading = "Ombre colours",
-                usedWhen = { setting = "style", value = "ombre" },
-                rows = ombreRows,
-            },
-            {
                 heading = "Category colours",
                 usedWhen = { setting = "style", value = "category" },
                 rows = categoryRows,
-            },
-            {
-                heading = "Cycle colours",
-                usedWhen = { setting = "effect", value = "colourCycle" },
-                rows = cycleRows,
             },
         },
     },

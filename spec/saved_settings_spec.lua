@@ -13,17 +13,17 @@ describe("saved settings", function()
         assert.are.equal(0, settings.borderInset)
     end)
 
-    it("starts each milestone's cycle colour 1 on its default milestone colour, apart", function()
-        FakeClient.InstallDatabase()
+    it("loads milestone colours 2 and 3 under their own keys, with their defaults", function()
+        FakeClient.InstallDatabase({
+            skill_border_milestone_colour_2_110 = { value = 0x123456 },
+            skill_border_milestone_colour_3_150 = { value = 0x654321 },
+        })
         local settings = SavedSettings.Load()
-        local milestones = 0
-        for milestone, colour in pairs(settings.milestoneColours) do
-            assert.are.equal(colour, settings.cycleColours1[milestone])
-            milestones = milestones + 1
-        end
-        assert.are.equal(5, milestones)
-        settings.cycleColours1["99"] = 0x123456
-        assert.are_not.equal(0x123456, settings.milestoneColours["99"])
+        assert.are.equal(0x123456, settings.milestoneColours2["110"])
+        assert.are.equal(0x654321, settings.milestoneColours3["150"])
+        assert.are.equal(0xc27a3f, settings.milestoneColours["110"])
+        assert.are.equal(0xd3d8dd, settings.milestoneColours2["99"])
+        assert.are.equal(0x245586, settings.milestoneColours3["200m"])
     end)
 
     it("keeps valid saved values, with 1 and 0 for switches", function()
@@ -33,7 +33,7 @@ describe("saved settings", function()
             skill_border_milestone_shown_120 = { value = 1 },
             skill_border_border_inset = { value = 2.0 },
             skill_border_border_thickness = { value = 3 },
-            skill_border_ombre_end_colour_200m = { value = 0x654321 },
+            skill_border_milestone_colour_2_200m = { value = 0x654321 },
         })
         local settings = SavedSettings.Load()
         assert.are.equal(0x123456, settings.milestoneColours["99"])
@@ -42,7 +42,7 @@ describe("saved settings", function()
         assert.are.equal("integer", math.type(settings.borderInset))
         assert.are.equal(2, settings.borderInset)
         assert.are.equal(3, settings.borderThickness)
-        assert.are.equal(0x654321, settings.ombreEndColours["200m"])
+        assert.are.equal(0x654321, settings.milestoneColours2["200m"])
     end)
 
     it("puts back the default for each bad value on its own", function()

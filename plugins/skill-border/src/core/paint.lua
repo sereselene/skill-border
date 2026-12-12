@@ -16,7 +16,7 @@ local Styles = require("src/data/styles")
 ---@field inset integer pixels between the tile's edge and the border
 ---@field thickness integer pixels, from the border's outer edge inward
 ---@field animation AnimationKind|nil how the border moves, nil when it stays still
----@field cycle integer[]|nil packed 0xRRGGBBAA, a colour cycle's colours 1, 2, 3 and 1 again
+---@field cycle integer[]|nil packed 0xRRGGBBAA, the colour pulse's colours 1, 2, 3 and 1 again
 
 local Paint = {}
 
@@ -28,8 +28,9 @@ local CYCLE = "cycle"
 local COLOUR_CYCLE = "colourCycle"
 local SOLID = "solid"
 local GRADIENT = "gradient"
-local CYCLE_SOURCES = { "cycleColours1", "cycleColours2", "cycleColours3", "cycleColours1" }
-local CYCLING_COLOURS = { { from = "cycleColours1" } }
+local CYCLE_SOURCES =
+    { "milestoneColours", "milestoneColours2", "milestoneColours3", "milestoneColours" }
+local CYCLING_COLOURS = { { from = "milestoneColours" } }
 
 ---@param settings Settings
 ---@param milestone MilestoneId
@@ -52,7 +53,7 @@ end
 ---@param look MilestoneLook
 ---@param settings Settings
 ---@param milestone MilestoneId
----@return AnimationKind|nil animation nil unless the animation setting lets this milestone move, then a cycle for the colour cycle effect, otherwise the style's own, never a flow on a solid border
+---@return AnimationKind|nil animation nil unless the animation setting lets this milestone move, then a cycle for the colour pulse effect, otherwise the style's own, never a flow on a solid border
 local function animationFor(style, look, settings, milestone)
     local setting = settings.animation
     local moves = setting == EVERY_MILESTONE
@@ -87,8 +88,8 @@ end
 ---@param look MilestoneLook
 ---@param cycling boolean
 ---@return FillKind fill
----@return ColourRef[] references the border's colours, only cycle colour 1 while cycling
----@return ColourRef|nil glowReference the glow's colour, cycle colour 1 while cycling
+---@return ColourRef[] references the border's colours, only colour 1 while cycling
+---@return ColourRef|nil glowReference the glow's colour, colour 1 while cycling
 local function fillFor(look, cycling)
     if cycling then
         return SOLID, CYCLING_COLOURS, CYCLING_COLOURS[1]

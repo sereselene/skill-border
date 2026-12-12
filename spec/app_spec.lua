@@ -91,7 +91,7 @@ describe("app", function()
             local views = FakeClient.InstallSettingsView()
             App.Setup()
             handlers.SettingsLayerReady({ component = { width = 400, height = 300 } })
-            local dropdown = views[1].tabs.pages[2].dropdowns[5]
+            local dropdown = views[1].tabs.pages[2].dropdowns[13]
             for _, entry in ipairs(dropdown.options.entries) do
                 if entry.label == "Gold" then
                     dropdown.options.onChange(

@@ -247,8 +247,8 @@ end
 ---@field titles string[] each AddTitle's text, in order
 ---@field texts any[] each AddText's text or options, in order
 ---@field checkboxes table[] each AddCheckboxButton's choices and options, in order
----@field dropdowns table[] each AddComboBox, with its options and selected id
----@field pickers table[] each AddColourPicker, with its options, value and how often it was opened
+---@field dropdowns table[] each AddComboBox, with its options, selected id and whether it's disabled
+---@field pickers table[] each AddColourPicker, with its options, value, how often it was opened and whether it's disabled
 ---@field sections FakeSettingsView[] each AddCollapseButton, with its text and options, and like PrettyUI's no AddColourPicker or AddTabs
 ---@field tabs table|nil the AddTabs group, with its entries, options and one FakeSettingsView page per entry
 ---@field options table|nil the options a SimpleView or collapse section was made with
@@ -282,9 +282,13 @@ local SECTION_METHODS = {
         local dropdown = {
             options = options,
             selected = options.selectedID,
+            disabled = options.disabled == true,
             Select = function(dropdown, id)
                 dropdown.selected = id
                 dropdown.options.onChange(dropdown, id, nil, ui.SelectionChangeEvent.SELECTED)
+            end,
+            SetDisabled = function(dropdown, disabled)
+                dropdown.disabled = disabled
             end,
         }
         table.insert(view.dropdowns, dropdown)
@@ -323,6 +327,7 @@ function CONTENT_HOST_METHODS.AddColourPicker(view, options)
         options = options,
         value = options.value,
         opened = 0,
+        disabled = options.disabled == true,
         SetValue = function(picker, colour, notify)
             picker.value = colour
             if notify ~= false then
@@ -330,8 +335,14 @@ function CONTENT_HOST_METHODS.AddColourPicker(view, options)
             end
         end,
         Open = function(picker)
+            if picker.disabled then
+                return false
+            end
             picker.opened = picker.opened + 1
             return true
+        end,
+        SetDisabled = function(picker, disabled)
+            picker.disabled = disabled
         end,
     }
     table.insert(view.pickers, picker)

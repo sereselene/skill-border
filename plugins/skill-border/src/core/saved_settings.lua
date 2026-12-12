@@ -8,11 +8,8 @@ local SettingDefinitions = require("src/data/setting_definitions")
 ---@class Settings
 ---@field style string
 ---@field milestoneColours table<MilestoneId, integer> 0xRRGGBB
----@field ombreStartColours table<MilestoneId, integer> 0xRRGGBB, Ombre's left end
----@field ombreEndColours table<MilestoneId, integer> 0xRRGGBB, Ombre's right end
----@field cycleColours1 table<MilestoneId, integer> 0xRRGGBB, the colour cycle's first colour
----@field cycleColours2 table<MilestoneId, integer> 0xRRGGBB, the colour cycle's second colour
----@field cycleColours3 table<MilestoneId, integer> 0xRRGGBB, the colour cycle's third colour
+---@field milestoneColours2 table<MilestoneId, integer> 0xRRGGBB, Ombre's right end and the colour pulse's second colour
+---@field milestoneColours3 table<MilestoneId, integer> 0xRRGGBB, the colour pulse's third colour
 ---@field categoryColours table<CategoryId, integer> 0xRRGGBB, for Rainbow by category
 ---@field milestonesShown table<MilestoneId, boolean>
 ---@field borderInset integer pixels

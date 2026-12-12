@@ -4,7 +4,7 @@ Every border style as data: the name players see, and the look at each milestone
 
 ---@alias FillKind "solid"|"gradient"
 ---@alias AnimationKind "pulse"|"flow"|"cycle"
----@alias ColourSource "milestoneColours"|"ombreStartColours"|"ombreEndColours"|"categoryColours"
+---@alias ColourSource "milestoneColours"|"milestoneColours2"|"categoryColours"
 
 ---@class ColourRef
 ---@field from ColourSource|nil the setting the colour comes from, nil for a fixed colour
@@ -30,10 +30,9 @@ Every border style as data: the name players see, and the look at each milestone
 local Styles = {}
 
 local MILESTONE_COLOUR = { from = "milestoneColours" }
-local OMBRE_START = { from = "ombreStartColours" }
-local OMBRE_END = { from = "ombreEndColours" }
+local MILESTONE_COLOUR_2 = { from = "milestoneColours2" }
 
-local OMBRE_LOOK = { fill = "gradient", colours = { OMBRE_START, OMBRE_END } }
+local OMBRE_LOOK = { fill = "gradient", colours = { MILESTONE_COLOUR, MILESTONE_COLOUR_2 } }
 
 local ORIGINAL_LOOK = { fill = "solid", colours = { MILESTONE_COLOUR } }
 
@@ -94,7 +93,10 @@ Styles.BY_ID = {
             ["110"] = OMBRE_LOOK,
             ["120"] = OMBRE_LOOK,
             ["150"] = OMBRE_LOOK,
-            ["200m"] = { fill = "gradient", colours = { OMBRE_START, OMBRE_END, OMBRE_START } },
+            ["200m"] = {
+                fill = "gradient",
+                colours = { MILESTONE_COLOUR, MILESTONE_COLOUR_2, MILESTONE_COLOUR },
+            },
         },
     },
     category = {
