@@ -19,6 +19,21 @@ local NARROW_LABEL_WIDTH = 100
 local NARROW_COLOUR_WIDTH = 90
 local CHOICE_WIDTH = 180
 local CARD_WIDTH = 140
+local DESCRIPTION_COLOUR = Colour.Opaque(0xb8ae9c)
+
+---@param name string
+---@return integer|nil font nil when the client doesn't have it, quietly, since a missing size isn't an error
+local function fontNamed(name)
+    local found, font = pcall(function()
+        return id.Font[name]
+    end)
+    return found and type(font) == "number" and font >= 0 and font or nil
+end
+
+---@type integer|nil the smallest of the usual Museo Sans sizes the client has, nil for PrettyUI's own font
+local DESCRIPTION_FONT = fontNamed("MUSEO_SANS_12PT_REGULAR")
+    or fontNamed("MUSEO_SANS_11PT_REGULAR")
+    or fontNamed("MUSEO_SANS_13PT_REGULAR")
 
 ---@class Palette
 ---@field entries table[] the dropdown's entries, alphabetical
@@ -237,7 +252,11 @@ local function addChoiceControl(host, settings, setting, choices, entry, width, 
         end),
     })
     if descriptions then
-        description = host:AddText(descriptions[valueOf(settings, setting, entry)])
+        description = host:AddText({
+            text = descriptions[valueOf(settings, setting, entry)],
+            font = DESCRIPTION_FONT,
+            colour = DESCRIPTION_COLOUR,
+        })
     end
 end
 

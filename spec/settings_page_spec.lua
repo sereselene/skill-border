@@ -101,6 +101,7 @@ describe("settings page", function()
         end
         package.loaded["src/core/safe"] = nil
         package.loaded["src/ui/settings_page"] = nil
+        FakeClient.InstallFonts({ MUSEO_SANS_11PT_REGULAR = 11, MUSEO_SANS_13PT_REGULAR = 13 })
         SettingsPage = require("src/ui/settings_page")
         held =
             FakeClient.InstallDatabase({ skill_border_milestone_colour_120 = { value = 0x123abc } })
@@ -500,6 +501,27 @@ describe("settings page", function()
         assert.are.equal("Each style moves its own way.", described[2].content)
         assert.are.equal(count, #views)
         assert.are.same(described, { style.shownTexts[2], style.shownTexts[4] })
+    end)
+
+    it("describes in the first of 12, 11 and 13 point there is, muted, not the labels", function()
+        local style = page(STYLE)
+        local small = { font = 11, colour = 0xb8ae9cff }
+        small.text = "One solid colour."
+        assert.are.same(small, style.texts[2])
+        small.text = "Each style moves its own way."
+        assert.are.same(small, style.texts[4])
+        assert.are.same({ text = "Style", width = 170 }, style.texts[1])
+        assert.are.same({}, printed)
+    end)
+
+    it("still describes, in PrettyUI's own font, when the client has none of the three", function()
+        SettingsPage.Close()
+        FakeClient.InstallFonts({})
+        package.loaded["src/ui/settings_page"] = nil
+        SettingsPage = require("src/ui/settings_page")
+        SettingsPage.Open({ width = 400, height = 300 }, settings)
+        assert.are.same({ text = "One solid colour.", colour = 0xb8ae9cff }, page(STYLE).texts[2])
+        assert.are.same({}, printed)
     end)
 
     it("describes every style and both animations, so a new choice without one fails", function()

@@ -61,6 +61,17 @@ function FakeClient.InstallSpriteIds(idByName)
     }
 end
 
+---@param fontByName table<string, integer> each font the client has, by name, any other raising as the client might
+function FakeClient.InstallFonts(fontByName)
+    _G.id = {
+        Font = setmetatable(fontByName, {
+            __index = function(_, name)
+                error("no font " .. name)
+            end,
+        }),
+    }
+end
+
 ---@return table<string, function> handlers each subscribed handler, by event name
 function FakeClient.InstallEvents()
     local handlers = {}
