@@ -6,12 +6,12 @@ The 29 skills by the id Player calls and SkillTransmit use, with their names, Sk
 
 ---@class Skill
 ---@field name string
----@field tileId integer the skill's tile in the Skills tab
+---@field tileId integer in the Skills tab
 ---@field category CategoryId
 
 local Skills = {}
 
----@type table<integer, Skill> by skill id
+---@type table<integer, Skill>
 Skills.BY_SKILL_ID = {
     [0] = { name = "Attack", tileId = 0, category = "combat" },
     [1] = { name = "Defence", tileId = 6, category = "combat" },

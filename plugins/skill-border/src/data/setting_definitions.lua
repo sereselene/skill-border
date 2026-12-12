@@ -9,17 +9,16 @@ local XpTable = require("src/data/xp_table")
 ---@alias SettingKind "choice"|"whole"|"colour"|"switch"
 
 ---@class SettingDefinition
----@field key string saved as skill_border_ and the key, plus _ and the entry for each entry
+---@field key string saved as skill_border_<key>, plus _<entry> per entry
 ---@field kind SettingKind
----@field choices table<string, any>|nil the values a choice accepts, as keys
----@field minimum integer|nil the smallest whole number accepted
----@field maximum integer|nil the largest whole number accepted
----@field default any the starting value, or a table of one per entry, such as each milestone
+---@field choices table<string, any>|nil accepted values, as keys
+---@field minimum integer|nil
+---@field maximum integer|nil
+---@field default any or a table with one per entry, such as each milestone
 
 local SettingDefinitions = {}
 
----@param value any
----@return table<MilestoneId, any> defaults the value for every milestone
+---@return table<MilestoneId, any>
 local function forEveryMilestone(value)
     local defaults = {}
     for _, row in ipairs(XpTable.MILESTONES) do
@@ -28,17 +27,15 @@ local function forEveryMilestone(value)
     return defaults
 end
 
----@type table<MilestoneId, boolean> only 200m moves on a fresh install
 local animatedByDefault = forEveryMilestone(false)
 animatedByDefault["200m"] = true
 
----@type table<string, true> every card sprite choice, by value
 local cardSpriteValues = {}
 for _, choice in ipairs(CardLooks.SPRITE_CHOICES) do
     cardSpriteValues[choice.value] = true
 end
 
----@type table<string, SettingDefinition> by the setting's name in the settings
+---@type table<string, SettingDefinition> by name in Settings
 SettingDefinitions.SETTINGS = {
     style = {
         key = "style",

@@ -7,12 +7,12 @@ Every border style as data: the name players see, and the look at each milestone
 ---@alias ColourSource "milestoneColours"|"milestoneColours2"|"milestoneColours3"
 
 ---@class ColourRef
----@field from ColourSource|nil the setting the colour comes from, nil for a fixed colour
----@field rgb integer|nil the fixed 0xRRGGBB colour, when from is nil
+---@field from ColourSource|nil nil for a fixed colour
+---@field rgb integer|nil 0xRRGGBB, used when from is nil
 
 ---@class GlowLook
 ---@field colour ColourRef
----@field strength integer how many lines the glow spreads over, from 1 to 5
+---@field strength integer lines, 1 to 5
 
 ---@class MilestoneLook
 ---@field fill FillKind
@@ -20,8 +20,8 @@ Every border style as data: the name players see, and the look at each milestone
 ---@field glow GlowLook|nil
 
 ---@class Style
----@field name string the name players see
----@field animation AnimationKind|nil how the style moves at the milestones that animate, nil for never
+---@field name string
+---@field animation AnimationKind|nil nil for a style that never moves
 ---@field milestones table<MilestoneId, MilestoneLook>
 
 local Styles = {}
@@ -46,8 +46,7 @@ local RAINBOW = {
     RAINBOW_RED,
 }
 
----@param strength integer
----@return MilestoneLook look a solid border with a glow of that strength, in the milestone colour
+---@return MilestoneLook
 local function glowingLook(strength)
     return {
         fill = "solid",
@@ -56,7 +55,7 @@ local function glowingLook(strength)
     }
 end
 
----@type table<string, Style> by style id
+---@type table<string, Style>
 Styles.BY_ID = {
     solid = {
         name = "Original",

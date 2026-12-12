@@ -15,20 +15,20 @@ local CANVAS_IDS = { categoryID = "auto" }
 
 ---@class LayerCanvas
 ---@field component any
----@field staticId integer the canvas's ids, to check it still exists
+---@field staticId integer
 ---@field categoryId integer
 ---@field dynamicId integer
 
 ---@class BorderLayerState
 ---@field mainCanvas LayerCanvas|nil nil until the Skills tab is loaded
----@field animationCanvas LayerCanvas|nil in front of the main canvas
+---@field animationCanvas LayerCanvas|nil
 ---@field gridX integer|nil the tile grid's place, size and scroll at the last draw
 ---@field gridY integer|nil
 ---@field gridWidth integer|nil
 ---@field gridHeight integer|nil
 ---@field gridScrollX number|nil
 ---@field gridScrollY number|nil
----@field changed boolean whether a milestone changed since the last draw
+---@field changed boolean since the last draw
 
 ---@type BorderLayerState
 local layer
@@ -37,22 +37,18 @@ local function resetLayer()
     layer = { changed = true }
 end
 
----@param canvas LayerCanvas|nil
----@return boolean exists whether the canvas is still in the tab
 local function exists(canvas)
     return canvas ~= nil
         and SkillsTab.Find(canvas.staticId, canvas.categoryId, canvas.dynamicId) ~= nil
 end
 
----@param canvas LayerCanvas|nil
 local function destroy(canvas)
-    if canvas ~= nil and exists(canvas) then
+    if exists(canvas) then
         canvas.component:Destroy()
     end
 end
 
----@param cardLayer any
----@return LayerCanvas canvas in front of the card sprites
+---@return LayerCanvas
 local function newCanvas(cardLayer)
     local component = prettyui.NewComponent(ui.Canvas, cardLayer, CANVAS_IDS)
     component.clickthrough = true
@@ -74,8 +70,6 @@ local function createCanvases()
     layer.changed = true
 end
 
----@param grid any
----@return boolean changed whether the tile grid moved inside the tab, resized or scrolled
 local function gridChanged(grid)
     local x, y, width, height = grid.x, grid.y, grid.width, grid.height
     local scrollX, scrollY = grid.scrollX, grid.scrollY
@@ -94,16 +88,11 @@ local function gridChanged(grid)
     return true
 end
 
----@param component any
----@param grid any
 local function place(component, grid)
     component:SetPos(grid.x, grid.y)
     component:SetSize(grid.width, grid.height)
 end
 
----@param grid any
----@param milestoneBySkillId table<integer, MilestoneId>
----@param settings Settings
 local function draw(grid, milestoneBySkillId, settings)
     local canvas, animationCanvas = layer.mainCanvas.component, layer.animationCanvas.component
     place(canvas, grid)
@@ -133,8 +122,6 @@ local function draw(grid, milestoneBySkillId, settings)
     BorderAnimation.Draw(animationCanvas, animatedTiles)
 end
 
----@param milestoneBySkillId table<integer, MilestoneId>
----@param settings Settings
 local function update(milestoneBySkillId, settings)
     local grid = SkillsTab.FindGrid()
     if grid == nil then

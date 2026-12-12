@@ -1,5 +1,5 @@
 --[[
-The settings page beside Skill Border in the Plugin Hub: one row of tabs of switches, choices and colours, each section built on its own.
+The settings page beside Skill Border in the Plugin Hub: tabs of switches, choices and colours, each section built on its own.
 ]]
 
 local BorderLayer = require("src/ui/border_layer")
@@ -9,6 +9,7 @@ local Colour = require("src/core/colour")
 local Safe = require("src/core/safe")
 local SavedSettings = require("src/core/saved_settings")
 local SettingsOptions = require("src/data/settings_options")
+local Whole = require("src/core/whole")
 
 local SettingsPage = {}
 
@@ -20,26 +21,24 @@ local CHOICE_WIDTH = 180
 local CARD_WIDTH = 140
 local DESCRIPTION_COLOUR = Colour.Opaque(0xb8ae9c)
 
----@param name string
----@return integer|nil font nil when the client doesn't have it, quietly, since a missing size isn't an error
+---@return integer|nil font nil, without an error, when the client doesn't have it
 local function fontNamed(name)
     local found, font = pcall(function()
         return id.Font[name]
     end)
-    return found and type(font) == "number" and font >= 0 and font or nil
+    return found and Whole.Between(font, 0, math.maxinteger) or nil
 end
 
----@type integer|nil the smallest of the usual Museo Sans sizes the client has, nil for PrettyUI's own font
+---@type integer|nil the first of 12, 11 and 13 point the client has, nil for PrettyUI's own font
 local DESCRIPTION_FONT = fontNamed("MUSEO_SANS_12PT_REGULAR")
     or fontNamed("MUSEO_SANS_11PT_REGULAR")
     or fontNamed("MUSEO_SANS_13PT_REGULAR")
 
 ---@class Palette
----@field entries table[] the dropdown's entries, alphabetical
----@field colourById any[] what each entry id stands for
----@field customId integer Custom's entry
+---@field entries table[] alphabetical
+---@field colourById any[]
+---@field customId integer
 
----@param choices Choice[]
 ---@return Palette
 local function newPalette(choices)
     local entries, colourById = Choices.Sorted(choices)
@@ -47,33 +46,29 @@ local function newPalette(choices)
     return { entries = entries, colourById = colourById, customId = customId }
 end
 
----@type table<Choice[], Palette> by the named colours it offers
 local PALETTE_BY_CHOICES = {
     [SettingsOptions.COLOUR_CHOICES] = newPalette(SettingsOptions.COLOUR_CHOICES),
     [SettingsOptions.TINT_CHOICES] = newPalette(SettingsOptions.TINT_CHOICES),
 }
 
----@type any|nil the mounted SimpleView
+---@type any|nil a SimpleView
 local view = nil
 
----@type integer the tab shown when the page opens, kept while the plugin is loaded
 local shownTab = 1
 
 ---@class ConditionalControl
 ---@field control any a dropdown or colour picker
----@field enabledWhen SettingCondition[] enabled while any one holds
+---@field enabledWhen SettingCondition[] enabled while any holds
 
----@type ConditionalControl[] the mounted controls enabled only while one of their conditions holds
+---@type ConditionalControl[]
 local conditionalControls = {}
 
----@type any|nil the settings layer the page is open in, kept to build it again
+---@type any|nil kept to build the page again
 local openComponent = nil
 ---@type Settings|nil
 local openSettings = nil
----@type boolean a saved change shows or hides a section, so the next Update builds the page again
 local rebuildDue = false
 
----@type table<string, true> each setting a section's shownWhen names
 local REBUILDING_SETTINGS = {}
 for _, tab in ipairs(SettingsOptions.TABS) do
     for _, section in ipairs(tab.sections) do
@@ -83,30 +78,22 @@ for _, tab in ipairs(SettingsOptions.TABS) do
     end
 end
 
----@param handler function
----@return function guarded the handler, run through Safe.Call
 local function guarded(handler)
     return function(...)
         Safe.Call(handler, ...)
     end
 end
 
----@param eventType any a dropdown's selection event
----@return boolean selected false only for a deselection
 local function isSelection(eventType)
     return eventType ~= ui.SelectionChangeEvent.DESELECTED
 end
 
----@param settings Settings
 ---@param condition SettingCondition|nil
 ---@return boolean holds false for no condition
 local function holds(settings, condition)
     return condition ~= nil and settings[condition.setting] == condition.value
 end
 
----@param settings Settings
----@param conditions SettingCondition[]
----@return boolean holds whether any one does
 local function anyHolds(settings, conditions)
     for _, condition in ipairs(conditions) do
         if holds(settings, condition) then
@@ -116,21 +103,15 @@ local function anyHolds(settings, conditions)
     return false
 end
 
----@param control any
----@param disabled boolean
-local function setDisabled(control, disabled)
-    control:SetDisabled(disabled)
-end
-
----@param settings Settings
 local function refreshEnabled(settings)
     for _, conditional in ipairs(conditionalControls) do
-        Safe.Call(setDisabled, conditional.control, not anyHolds(settings, conditional.enabledWhen))
+        local control = conditional.control
+        Safe.Call(control.SetDisabled, control, not anyHolds(settings, conditional.enabledWhen))
     end
 end
 
 ---@param enabledWhen SettingCondition[]|nil
----@param ... any the controls it applies to
+---@param ... any controls
 local function trackEnabled(enabledWhen, ...)
     if enabledWhen == nil then
         return
@@ -140,10 +121,6 @@ local function trackEnabled(enabledWhen, ...)
     end
 end
 
----@param settings Settings
----@param name string
----@param value any
----@param entry string|nil
 local function change(settings, name, value, entry)
     if SavedSettings.Set(settings, name, value, entry) then
         BorderLayer.MarkChanged()
@@ -152,10 +129,6 @@ local function change(settings, name, value, entry)
     end
 end
 
----@param settings Settings
----@param name string
----@param entry string|nil
----@return any value the setting's value, or its entry's
 local function valueOf(settings, name, entry)
     local value = settings[name]
     if entry ~= nil then
@@ -165,23 +138,12 @@ local function valueOf(settings, name, entry)
 end
 
 ---@param palette Palette
----@param rgb integer
 ---@return integer id the named colour's entry, or Custom's
 local function colourIdFor(palette, rgb)
     return Choices.IdFor(palette.colourById, rgb) or palette.customId
 end
 
----@param dropdown any
----@param id integer
-local function selectEntry(dropdown, id)
-    dropdown:Select(id)
-end
-
----@param host any the page or section the control goes in
----@param settings Settings
----@param setting string the colour setting the control saves
----@param entry string the milestone or category it saves
----@param palette Palette the named colours it offers
+---@param host any the page or a section
 ---@param width integer the dropdown's
 ---@return any dropdown
 ---@return any picker
@@ -192,7 +154,7 @@ local function addColourControl(host, settings, setting, entry, palette, width)
 
     local function showSavedEntry()
         selecting = true
-        Safe.Call(selectEntry, dropdown, colourIdFor(palette, colours[entry]))
+        Safe.Call(dropdown.Select, dropdown, colourIdFor(palette, colours[entry]))
         selecting = false
     end
 
@@ -226,13 +188,9 @@ local function addColourControl(host, settings, setting, entry, palette, width)
     return dropdown, picker
 end
 
----@param host any the page or section the control goes in
----@param settings Settings
----@param setting string the setting the dropdown saves
----@param choices Choice[]
----@param entry string|nil the entry it saves, nil for a setting with one value
----@param width integer
----@param descriptions table<any, string>|nil by value, a line under the dropdown kept to the saved choice, nil for none
+---@param host any the page or a section
+---@param entry string|nil nil for a setting with one value
+---@param descriptions table<any, string>|nil by value
 local function addChoiceControl(host, settings, setting, choices, entry, width, descriptions)
     local entries, valueById = Choices.Sorted(choices)
     local description
@@ -259,15 +217,11 @@ local function addChoiceControl(host, settings, setting, choices, entry, width, 
     end
 end
 
----@param host any
----@param _settings Settings
 ---@param row TextRow
 local function addTextRow(host, _settings, row)
     host:AddText(row.label)
 end
 
----@param host any
----@param settings Settings
 ---@param row ColourRow
 local function addColourRow(host, settings, row)
     local entry = row.entry
@@ -290,16 +244,12 @@ local function addColourRow(host, settings, row)
     end
 end
 
----@param host any
----@param settings Settings
 ---@param row ChoiceRow
 local function addChoiceRow(host, settings, row)
     host:AddText({ text = row.label, width = LABEL_WIDTH })
     addChoiceControl(host, settings, row.setting, row.choices, nil, CHOICE_WIDTH, row.descriptions)
 end
 
----@param host any
----@param settings Settings
 ---@param row ChoiceRow
 local function addRadioRow(host, settings, row)
     host:AddText({ text = row.label, width = LABEL_WIDTH })
@@ -316,8 +266,6 @@ local function addRadioRow(host, settings, row)
     })
 end
 
----@param host any
----@param settings Settings
 ---@param row SwitchRow
 local function addSwitchRow(host, settings, row)
     local choices = {}
@@ -336,7 +284,7 @@ local function addSwitchRow(host, settings, row)
     })
 end
 
----@type table<string, fun(host: any, settings: Settings, row: SettingsRow)> by row kind
+---@type table<string, fun(host: any, settings: Settings, row: SettingsRow)>
 local ROW_BUILDERS = {
     text = addTextRow,
     colour = addColourRow,
@@ -345,9 +293,6 @@ local ROW_BUILDERS = {
     switches = addSwitchRow,
 }
 
----@param page any
----@param settings Settings
----@param section SettingsSection
 local function addSection(page, settings, section)
     if section.shownWhen ~= nil and not holds(settings, section.shownWhen) then
         return
@@ -360,8 +305,6 @@ local function addSection(page, settings, section)
     end
 end
 
----@param component any
----@param settings Settings
 local function build(component, settings)
     view = prettyui.SimpleView.new(component, {
         categoryID = "auto",
@@ -390,19 +333,15 @@ local function build(component, settings)
     refreshEnabled(settings)
 end
 
-local function destroy()
-    view:Destroy()
-end
-
 ---@param component any the settings layer from SettingsLayerReady
----@param settings Settings the app's settings, changed in place
+---@param settings Settings changed in place
 function SettingsPage.Open(component, settings)
     SettingsPage.Close()
     openComponent, openSettings = component, settings
     Safe.Call(build, component, settings)
 end
 
----Builds the page again on the same tab when a rebuild is due, from the Logic tick so no control is destroyed inside its own onChange.
+---Rebuilds the page when due, from Logic so no control is destroyed inside its own onChange.
 function SettingsPage.Update()
     if rebuildDue then
         SettingsPage.Open(openComponent, assert(openSettings))
@@ -411,7 +350,7 @@ end
 
 function SettingsPage.Close()
     if view ~= nil then
-        Safe.Call(destroy)
+        Safe.Call(view.Destroy, view)
     end
     view = nil
     conditionalControls = {}

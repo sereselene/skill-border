@@ -5,22 +5,22 @@ Converts colours between the 0xRRGGBB settings and the packed 0xRRGGBBAA integer
 local Colour = {}
 
 ---@param rgb integer 0xRRGGBB
----@return integer packed the same colour as 0xRRGGBBAA, fully opaque
+---@return integer packed 0xRRGGBBAA, opaque
 function Colour.Opaque(rgb)
     return ((rgb & 0xFFFFFF) << 8) | 0xFF
 end
 
 ---@param packed integer 0xRRGGBBAA
----@param alpha integer from 0, clear, to 255, opaque
----@return integer packed the same colour with that alpha
+---@param alpha integer 0 clear to 255 opaque
+---@return integer packed
 function Colour.WithAlpha(packed, alpha)
     return (packed & 0xFFFFFF00) | alpha
 end
 
----@param from integer packed 0xRRGGBBAA
----@param to integer packed 0xRRGGBBAA
----@param amount number from 0, all from, to 1, all to
----@return integer packed each channel blended that far from one to the other, keeping from's alpha
+---@param from integer 0xRRGGBBAA
+---@param to integer 0xRRGGBBAA
+---@param amount number 0 for all from, 1 for all to
+---@return integer packed keeping from's alpha
 function Colour.Blend(from, to, amount)
     local blended = from & 0xFF
     for shift = 8, 24, 8 do
@@ -32,7 +32,7 @@ function Colour.Blend(from, to, amount)
 end
 
 ---@param packed integer 0xRRGGBBAA
----@return integer rgb the same colour as 0xRRGGBB, its alpha dropped
+---@return integer rgb 0xRRGGBB, the alpha dropped
 function Colour.FromPacked(packed)
     return (packed >> 8) & 0xFFFFFF
 end

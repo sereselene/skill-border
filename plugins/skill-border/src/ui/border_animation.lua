@@ -1,5 +1,5 @@
 --[[
-Animates the borders on the animation canvas each Logic tick: a pulse fades the whole canvas, a flow redraws its tiles with the gradient moved along, and a cycle redraws them in the next colour.
+Animates the borders on their own canvas each Logic tick: a pulse fades the canvas, a flow moves each gradient along and a cycle steps through colours.
 ]]
 
 local Colour = require("src/core/colour")
@@ -18,23 +18,23 @@ local CYCLE_TICKS = 200
 local FULLY_OPAQUE = 1
 
 ---@class AnimatedTile
----@field left integer the tile's left edge on the canvas
----@field top integer the tile's top edge on the canvas
+---@field left integer on the canvas
+---@field top integer on the canvas
 ---@field width integer
 ---@field height integer
----@field paint Paint its colours rewritten on each flow tick
----@field loop integer[]|nil packed 0xRRGGBBAA, a flow's colours in order, ending on the first
+---@field paint Paint its colours rewritten on each flow and cycle tick
+---@field loop integer[]|nil 0xRRGGBBAA, a flow's colours ending on the first
 
 ---@class BorderAnimationState
----@field canvas any|nil the animation canvas at the last draw
+---@field canvas any|nil
 ---@field tiles AnimatedTile[]
----@field kind AnimationKind|nil how the tiles move, nil when none do
----@field tick integer Logic ticks animated so far
+---@field kind AnimationKind|nil nil when no tile moves
+---@field tick integer Logic ticks
 
 ---@type BorderAnimationState
 local animation
 
----@return number opacity the canvas's opacity at this tick, a smooth wave while pulsing
+---@return number opacity 0 to 1
 local function opacity()
     if animation.kind ~= PULSE then
         return FULLY_OPAQUE
@@ -43,8 +43,8 @@ local function opacity()
     return PULSE_LOWEST_OPACITY + (1 - PULSE_LOWEST_OPACITY) * wave
 end
 
----@param colours integer[] a gradient's colours, left to right
----@return integer[] loop the same colours, then back to the first unless they already end on it
+---@param colours integer[]
+---@return integer[] loop a copy ending on the first colour
 local function closedLoop(colours)
     local loop = table.move(colours, 1, #colours, 1, {})
     if loop[#loop] ~= loop[1] then
@@ -53,9 +53,9 @@ local function closedLoop(colours)
     return loop
 end
 
----@param loop integer[] packed 0xRRGGBBAA colours in order, ending on the first
----@param phase number how far round the loop, where each whole number is the start
----@return integer packed the colour that far round, blended between its neighbours
+---@param loop integer[] 0xRRGGBBAA, ending on the first
+---@param phase number turns round the loop
+---@return integer packed
 local function loopColour(loop, phase)
     local steps = #loop - 1
     local position = phase % 1 * steps
@@ -63,7 +63,6 @@ local function loopColour(loop, phase)
     return Colour.Blend(loop[step + 1], loop[step + 2], position - step)
 end
 
----@param tile AnimatedTile
 local function fillFlowColours(tile)
     local colours, loop = tile.paint.colours, assert(tile.loop)
     local phase = animation.tick % FLOW_TICKS / FLOW_TICKS
@@ -72,7 +71,6 @@ local function fillFlowColours(tile)
     end
 end
 
----@param tile AnimatedTile
 local function fillCycleColour(tile)
     local paint = tile.paint
     local colour = loopColour(assert(paint.cycle), animation.tick % CYCLE_TICKS / CYCLE_TICKS)
@@ -96,8 +94,8 @@ local function drawTiles()
     end
 end
 
----@param canvas any the animation canvas, placed over the tile grid
----@param tiles AnimatedTile[] every tile to animate, all moving the same way
+---@param canvas any placed over the tile grid
+---@param tiles AnimatedTile[] all moving the same way
 function BorderAnimation.Draw(canvas, tiles)
     animation.canvas, animation.tiles = canvas, tiles
     animation.kind = tiles[1] and tiles[1].paint.animation

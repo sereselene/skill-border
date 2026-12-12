@@ -7,8 +7,8 @@ local Styles = require("src/data/styles")
 local XpTable = require("src/data/xp_table")
 
 ---@class Choice
----@field label string what the player sees
----@field value any what the choice saves
+---@field label string
+---@field value any saved when chosen
 
 ---@class TextRow
 ---@field kind "text"
@@ -17,38 +17,38 @@ local XpTable = require("src/data/xp_table")
 ---@class ColourRow
 ---@field kind "colour"
 ---@field label string
----@field entry string the entry its settings save, a milestone or a category
----@field cardSpriteSetting string|nil the card sprite setting shown as a dropdown before the colours, nil for none
----@field cardSpriteChoices Choice[]|nil that dropdown's choices, before dropping any the client doesn't know
----@field colourSettings string[] the colour settings it shows, left to right
----@field colourChoices Choice[]|nil the named colours its colour controls offer, nil for the usual ones
----@field enabledWhen table<string, SettingCondition[]>|nil by colour setting, the conditions that enable its controls when any one holds, others always are enabled
+---@field entry string a milestone or a category
+---@field cardSpriteSetting string|nil shown as a dropdown before the colours
+---@field cardSpriteChoices Choice[]|nil before dropping any the client doesn't know
+---@field colourSettings string[] left to right
+---@field colourChoices Choice[]|nil nil for COLOUR_CHOICES
+---@field enabledWhen table<string, SettingCondition[]>|nil by colour setting, enabled when any holds, other settings always
 
 ---@class ChoiceRow
----@field kind "choice"|"radio" a dropdown, or radio buttons on one line in data order
+---@field kind "choice"|"radio" radio buttons sit on one line in data order
 ---@field label string
----@field setting string the setting the row saves
+---@field setting string
 ---@field choices Choice[]
----@field descriptions table<any, string>|nil by value, a line under the dropdown describing the saved choice, nil for none
+---@field descriptions table<any, string>|nil by value, shown under the dropdown
 
 ---@class Switch
 ---@field label string
----@field entry string|nil the entry it saves, nil for a setting with one value
+---@field entry string|nil nil for a setting with one value
 
 ---@class SwitchRow
 ---@field kind "switches"
----@field setting string the switch setting the row saves
----@field switches Switch[] shown as checkboxes on one row
+---@field setting string
+---@field switches Switch[]
 
 ---@alias SettingsRow TextRow|ColourRow|ChoiceRow|SwitchRow
 
 ---@class SettingCondition
 ---@field setting string
----@field value any the value the setting must have
+---@field value any
 
 ---@class SettingsSection
----@field heading string|nil a title over the rows, nil for none
----@field shownWhen SettingCondition|nil builds the section only while it holds, nil for always
+---@field heading string|nil
+---@field shownWhen SettingCondition|nil built only while it holds, nil for always
 ---@field rows SettingsRow[]
 
 ---@class SettingsTab
@@ -59,7 +59,7 @@ local SettingsOptions = {}
 
 SettingsOptions.CUSTOM_COLOUR = "custom"
 
----@type Choice[] each named colour as 0xRRGGBB, then Custom
+---@type Choice[] 0xRRGGBB, then Custom
 SettingsOptions.COLOUR_CHOICES = {
     { label = "Silver", value = 0xa7b0ba },
     { label = "Copper", value = 0xc27a3f },
@@ -75,39 +75,22 @@ SettingsOptions.COLOUR_CHOICES = {
     { label = "Custom", value = SettingsOptions.CUSTOM_COLOUR },
 }
 
----@type Choice[] None, then the named colours, for a card's tint
+---@type Choice[]
 SettingsOptions.TINT_CHOICES =
     { { label = "None", value = CardLooks.NO_TINT }, table.unpack(SettingsOptions.COLOUR_CHOICES) }
 
 local LEVEL_LABEL = "Level %s"
 
----@type table<MilestoneId, string> each milestone's short label, a level's row label adding Level before it
-local MILESTONE_LABELS = {
-    ["99"] = "99",
-    ["110"] = "110",
-    ["120"] = "120",
-    ["150"] = "150",
-    ["200m"] = "200m XP",
-}
-
----@param label string
 ---@return TextRow
 local function textRow(label)
     return { kind = "text", label = label }
 end
 
----@param label string
----@param entry string
----@param colourSettings string[]
 ---@return ColourRow
 local function colourRow(label, entry, colourSettings)
     return { kind = "colour", label = label, entry = entry, colourSettings = colourSettings }
 end
 
----@param label string
----@param setting string
----@param choices Choice[]
----@param descriptions table<any, string>|nil
 ---@return ChoiceRow
 local function choiceRow(label, setting, choices, descriptions)
     return {
@@ -119,19 +102,17 @@ local function choiceRow(label, setting, choices, descriptions)
     }
 end
 
----@type SettingCondition
 local PULSE_ON = { setting = "animation", value = "colourPulse" }
----@type SettingCondition
 local OMBRE_ON = { setting = "style", value = "ombre" }
----@type SettingCondition
 local MASTERY_ON = { setting = "style", value = "mastery" }
 
----@type table<string, SettingCondition[]>
+local COLOUR_2_WHEN = { OMBRE_ON, MASTERY_ON, PULSE_ON }
+local COLOUR_3_WHEN = { MASTERY_ON, PULSE_ON }
 local COLOURS_ENABLED_WHEN = {
-    milestoneColours2 = { OMBRE_ON, MASTERY_ON, PULSE_ON },
-    milestoneColours3 = { MASTERY_ON, PULSE_ON },
-    categoryColours2 = { OMBRE_ON, MASTERY_ON, PULSE_ON },
-    categoryColours3 = { MASTERY_ON, PULSE_ON },
+    milestoneColours2 = COLOUR_2_WHEN,
+    milestoneColours3 = COLOUR_3_WHEN,
+    categoryColours2 = COLOUR_2_WHEN,
+    categoryColours3 = COLOUR_3_WHEN,
 }
 
 ---@type Switch[]
@@ -149,11 +130,10 @@ local cardRows = {
 }
 for _, row in ipairs(XpTable.MILESTONES) do
     local milestone = row.milestone
-    local shortLabel = MILESTONE_LABELS[milestone]
-    local label = tonumber(milestone) and string.format(LEVEL_LABEL, shortLabel) or shortLabel
-    table.insert(milestoneSwitches, { label = shortLabel, entry = milestone })
+    local label = tonumber(milestone) and string.format(LEVEL_LABEL, row.label) or row.label
+    table.insert(milestoneSwitches, { label = row.label, entry = milestone })
     local milestoneRow = colourRow(
-        shortLabel,
+        row.label,
         milestone,
         { "milestoneColours", "milestoneColours2", "milestoneColours3" }
     )
@@ -186,13 +166,13 @@ for _, entry in ipairs(CATEGORY_LABELS) do
     table.insert(categoryRows, categoryRow)
 end
 
----@type Choice[] every style, by the name players see
+---@type Choice[]
 local styleChoices = {}
 for id, style in pairs(Styles.BY_ID) do
     table.insert(styleChoices, { label = style.name, value = id })
 end
 
----@type SettingsTab[] the page's tabs, in order
+---@type SettingsTab[] in order
 SettingsOptions.TABS = {
     {
         label = "Borders",

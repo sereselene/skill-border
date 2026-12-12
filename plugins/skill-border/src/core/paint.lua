@@ -6,17 +6,17 @@ local Colour = require("src/core/colour")
 local Styles = require("src/data/styles")
 
 ---@class GlowPaint
----@field colour integer packed 0xRRGGBBAA
----@field strength integer how many lines the glow spreads over
+---@field colour integer 0xRRGGBBAA
+---@field strength integer lines
 
 ---@class Paint
 ---@field fill FillKind
----@field colours integer[] packed 0xRRGGBBAA, one for a solid fill, left to right for a gradient
+---@field colours integer[] 0xRRGGBBAA, one for a solid fill, left to right for a gradient
 ---@field glow GlowPaint|nil
----@field inset integer pixels between the tile's edge and the border
----@field thickness integer pixels, from the border's outer edge inward
----@field animation AnimationKind|nil how the border moves, nil when it stays still
----@field cycle integer[]|nil packed 0xRRGGBBAA, the colour pulse's colours 1, 2, 3 and 1 again
+---@field inset integer pixels from the tile's edge
+---@field thickness integer pixels
+---@field animation AnimationKind|nil nil when the border stays still
+---@field cycle integer[]|nil 0xRRGGBBAA, colours 1, 2, 3 and 1 again
 
 local Paint = {}
 
@@ -29,18 +29,14 @@ local CYCLE_SOURCES =
     { "milestoneColours", "milestoneColours2", "milestoneColours3", "milestoneColours" }
 local CYCLING_COLOURS = { { from = "milestoneColours" } }
 local BY_CATEGORY = "category"
----@type table<string, string> the category colour each milestone colour stands for
 local CATEGORY_SOURCES = {
     milestoneColours = "categoryColours",
     milestoneColours2 = "categoryColours2",
     milestoneColours3 = "categoryColours3",
 }
 
----@param settings Settings
----@param source string a milestone colour setting
----@param milestone MilestoneId
----@param category CategoryId
----@return integer rgb 0xRRGGBB, the category's colour instead when colouring by category
+---@param source string a milestone colour setting's name
+---@return integer rgb 0xRRGGBB, the category's when colouring by category
 local function savedColour(settings, source, milestone, category)
     if settings.colourBy == BY_CATEGORY then
         return settings[CATEGORY_SOURCES[source]][category]
@@ -48,11 +44,7 @@ local function savedColour(settings, source, milestone, category)
     return settings[source][milestone]
 end
 
----@param settings Settings
----@param milestone MilestoneId
----@param category CategoryId
 ---@param reference ColourRef
----@return integer packed the colour the reference names, for this milestone and category
 local function resolve(settings, milestone, category, reference)
     return Colour.Opaque(
         reference.rgb or savedColour(settings, reference.from, milestone, category)
@@ -61,9 +53,7 @@ end
 
 ---@param style Style
 ---@param look MilestoneLook
----@param settings Settings
----@param milestone MilestoneId
----@return AnimationKind|nil animation nil unless the milestone is ticked in Animate at, then a cycle for Colour pulse, otherwise the style's own, never a flow on a solid border
+---@return AnimationKind|nil animation nil when the border stays still
 local function animationFor(style, look, settings, milestone)
     if not settings.milestonesAnimated[milestone] then
         return nil
@@ -77,11 +67,7 @@ local function animationFor(style, look, settings, milestone)
     return style.animation
 end
 
----@param settings Settings
----@param milestone MilestoneId
----@param category CategoryId
----@param animation AnimationKind|nil
----@return integer[]|nil cycle packed, colours 1, 2, 3 and 1 again, nil unless cycling
+---@return integer[]|nil cycle nil unless cycling
 local function cycleFor(settings, milestone, category, animation)
     if animation ~= CYCLE then
         return nil
@@ -94,10 +80,9 @@ local function cycleFor(settings, milestone, category, animation)
 end
 
 ---@param look MilestoneLook
----@param cycling boolean
 ---@return FillKind fill
----@return ColourRef[] references the border's colours, only colour 1 while cycling
----@return ColourRef|nil glowReference the glow's colour, colour 1 while cycling
+---@return ColourRef[] references only colour 1 while cycling
+---@return ColourRef|nil glowReference
 local function fillFor(look, cycling)
     if cycling then
         return SOLID, CYCLING_COLOURS, CYCLING_COLOURS[1]
@@ -105,9 +90,9 @@ local function fillFor(look, cycling)
     return look.fill, look.colours, look.glow and look.glow.colour
 end
 
----@param milestone MilestoneId|nil the highest milestone the skill has reached
+---@param milestone MilestoneId|nil
 ---@param settings Settings
----@param category CategoryId the skill's category
+---@param category CategoryId
 ---@return Paint|nil paint nil when the skill gets no border
 function Paint.ForMilestone(milestone, settings, category)
     if milestone == nil or not settings.milestonesShown[milestone] then

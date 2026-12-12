@@ -1,40 +1,27 @@
 --[[
-Reads from the client whether the player is logged in, each skill's XP, whether it's boosted or drained, and what a SkillTransmit event reports.
+Reads from the client whether a player is logged in, each skill's XP and whether it's boosted or drained.
 ]]
 
 local Safe = require("src/core/safe")
+local Whole = require("src/core/whole")
 
 local SkillXp = {}
 
----@param value any
----@return integer|nil experience the value when it's a whole number of 0 or more
-local function wholeExperience(value)
-    local experience = type(value) == "number" and math.tointeger(value)
-    if experience and experience >= 0 then
-        return experience
-    end
-    return nil
-end
-
----@return boolean available
 local function isAvailable()
     return Player.IsAvailable()
 end
 
----@param skillId integer
----@return any experience what the client reports
 local function readExperience(skillId)
     return Player.GetXPUncapped(skillId)
 end
 
----@param skillId integer
----@return any current the level with boosts and drains
----@return any capped the level from XP
+---@return any current with boosts and drains
+---@return any capped from XP
 local function readLevels(skillId)
     return Player.GetLevelGameplay(skillId), Player.GetLevelCapped(skillId)
 end
 
----@return boolean available whether a player is logged in and in a game world
+---@return boolean available logged in and in a game world
 function SkillXp.PlayerAvailable()
     return Safe.Call(isAvailable) == true
 end
@@ -42,11 +29,11 @@ end
 ---@param skillId integer
 ---@return integer|nil experience nil when the client gives no valid value
 function SkillXp.Read(skillId)
-    return wholeExperience(Safe.Call(readExperience, skillId))
+    return Whole.Between(Safe.Call(readExperience, skillId), 0, math.maxinteger)
 end
 
 ---@param skillId integer
----@return boolean changed whether the skill is boosted or drained, false when the client gives no levels
+---@return boolean changed false when the client gives no levels
 function SkillXp.BoostedOrDrained(skillId)
     local current, capped = Safe.Call(readLevels, skillId)
     return type(current) == "number" and type(capped) == "number" and current ~= capped
@@ -54,9 +41,9 @@ end
 
 ---@param event table a SkillTransmit event
 ---@return integer|nil skillId
----@return integer|nil experience the skill's new XP
+---@return integer|nil experience nil when the event gives no valid value
 function SkillXp.FromTransmit(event)
-    return event.skill, wholeExperience(event.newXP)
+    return event.skill, Whole.Between(event.newXP, 0, math.maxinteger)
 end
 
 return SkillXp

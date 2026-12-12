@@ -29,9 +29,9 @@ function SkillsTab.Find(staticId, categoryId, dynamicId)
     return ui.Interfaces:GetComponent(INTERFACE_ID, staticId, categoryId, dynamicId)
 end
 
----@param staticId integer the layer, such as the tile grid or the card layer
----@param tileId integer the skill's tile
----@return any|nil component the skill's part in that layer
+---@param staticId integer a layer, such as TILE_GRID or CARD_LAYER
+---@param tileId integer
+---@return any|nil component nil when the tab doesn't have it
 function SkillsTab.FindTilePart(staticId, tileId)
     return SkillsTab.Find(staticId, TILE_CATEGORY, tileId)
 end
