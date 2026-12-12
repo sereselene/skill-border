@@ -54,6 +54,7 @@ local function onLogic()
     state.playerAvailable = available
     BorderLayer.Update(state.milestoneBySkillId, state.settings)
     CardBackgrounds.Update(state.milestoneBySkillId, state.settings)
+    SettingsPage.Update()
 end
 
 ---@param event table a SkillTransmit event

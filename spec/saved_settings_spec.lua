@@ -11,6 +11,11 @@ describe("saved settings", function()
         assert.are.equal("solid", settings.style)
         assert.is_true(settings.milestonesShown["200m"])
         assert.are.equal(0, settings.borderInset)
+        assert.are.equal("default", settings.animation)
+        assert.are.same(
+            { ["99"] = false, ["110"] = false, ["120"] = false, ["150"] = false, ["200m"] = true },
+            settings.milestonesAnimated
+        )
     end)
 
     it("loads milestone colours 2 and 3 under their own keys, with their defaults", function()
@@ -34,8 +39,14 @@ describe("saved settings", function()
             skill_border_border_inset = { value = 2.0 },
             skill_border_border_thickness = { value = 3 },
             skill_border_milestone_colour_2_200m = { value = 0x654321 },
+            skill_border_animation = { value = "colourPulse" },
+            skill_border_milestone_animated_99 = { value = 1 },
+            skill_border_milestone_animated_200m = { value = 0 },
         })
         local settings = SavedSettings.Load()
+        assert.are.equal("colourPulse", settings.animation)
+        assert.is_true(settings.milestonesAnimated["99"])
+        assert.is_false(settings.milestonesAnimated["200m"])
         assert.are.equal(0x123456, settings.milestoneColours["99"])
         assert.is_false(settings.milestonesShown["110"])
         assert.is_true(settings.milestonesShown["120"])
@@ -54,7 +65,8 @@ describe("saved settings", function()
             skill_border_milestone_shown_99 = { value = 2 },
             skill_border_milestone_shown_110 = { value = "yes" },
             skill_border_border_inset = { value = 0.5 },
-            skill_border_animation = "off",
+            skill_border_animation = { value = "off" },
+            skill_border_milestone_animated_200m = { value = 2 },
         })
         local settings = SavedSettings.Load()
         assert.are.equal("solid", settings.style)
@@ -64,7 +76,15 @@ describe("saved settings", function()
         assert.is_true(settings.milestonesShown["99"])
         assert.is_true(settings.milestonesShown["110"])
         assert.are.equal(0, settings.borderInset)
-        assert.are.equal("milestone200m", settings.animation)
+        assert.are.equal("default", settings.animation)
+        assert.is_true(settings.milestonesAnimated["200m"])
+    end)
+
+    it("falls back to Original for the style saved as category before Mastery", function()
+        FakeClient.InstallDatabase({ skill_border_style = { value = "category" } })
+        assert.are.equal("solid", SavedSettings.Load().style)
+        FakeClient.InstallDatabase({ skill_border_style = { value = "mastery" } })
+        assert.are.equal("mastery", SavedSettings.Load().style)
     end)
 
     it("refuses an inset outside 0 to 2", function()

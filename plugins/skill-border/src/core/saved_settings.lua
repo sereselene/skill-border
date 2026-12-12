@@ -10,12 +10,15 @@ local SettingDefinitions = require("src/data/setting_definitions")
 ---@field milestoneColours table<MilestoneId, integer> 0xRRGGBB
 ---@field milestoneColours2 table<MilestoneId, integer> 0xRRGGBB, Ombre's right end and the colour pulse's second colour
 ---@field milestoneColours3 table<MilestoneId, integer> 0xRRGGBB, the colour pulse's third colour
----@field categoryColours table<CategoryId, integer> 0xRRGGBB, for Rainbow by category
+---@field categoryColours table<CategoryId, integer> 0xRRGGBB, colour 1 when colouring by category
+---@field categoryColours2 table<CategoryId, integer> 0xRRGGBB, colour 2 when colouring by category
+---@field categoryColours3 table<CategoryId, integer> 0xRRGGBB, colour 3 when colouring by category
+---@field colourBy string "milestone" or "category", which colours 1, 2 and 3 the borders use
 ---@field milestonesShown table<MilestoneId, boolean>
 ---@field borderInset integer pixels
 ---@field borderThickness integer pixels
----@field animation string "off", "milestone200m" or "everyMilestone"
----@field effect string "styleDefault" or "colourCycle", how the milestones that animate move
+---@field animation string "default" or "colourPulse", how the ticked milestones move
+---@field milestonesAnimated table<MilestoneId, boolean> which milestones move
 ---@field cardBackgrounds boolean
 ---@field cardSprites table<MilestoneId, string> a card sprite's name in the game, or "game" for the game's own
 ---@field cardTints table<MilestoneId, integer> 0xRRGGBB added over the card, 0x000000 for none

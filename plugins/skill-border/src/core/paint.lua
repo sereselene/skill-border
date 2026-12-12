@@ -20,17 +20,33 @@ local Styles = require("src/data/styles")
 
 local Paint = {}
 
-local EVERY_MILESTONE = "everyMilestone"
-local ONLY_200M = "milestone200m"
-local MILESTONE_200M = "200m"
 local FLOW = "flow"
 local CYCLE = "cycle"
-local COLOUR_CYCLE = "colourCycle"
+local COLOUR_PULSE = "colourPulse"
 local SOLID = "solid"
 local GRADIENT = "gradient"
 local CYCLE_SOURCES =
     { "milestoneColours", "milestoneColours2", "milestoneColours3", "milestoneColours" }
 local CYCLING_COLOURS = { { from = "milestoneColours" } }
+local BY_CATEGORY = "category"
+---@type table<string, string> the category colour each milestone colour stands for
+local CATEGORY_SOURCES = {
+    milestoneColours = "categoryColours",
+    milestoneColours2 = "categoryColours2",
+    milestoneColours3 = "categoryColours3",
+}
+
+---@param settings Settings
+---@param source string a milestone colour setting
+---@param milestone MilestoneId
+---@param category CategoryId
+---@return integer rgb 0xRRGGBB, the category's colour instead when colouring by category
+local function savedColour(settings, source, milestone, category)
+    if settings.colourBy == BY_CATEGORY then
+        return settings[CATEGORY_SOURCES[source]][category]
+    end
+    return settings[source][milestone]
+end
 
 ---@param settings Settings
 ---@param milestone MilestoneId
@@ -40,28 +56,21 @@ local CYCLING_COLOURS = { { from = "milestoneColours" } }
 local function resolve(settings, milestone, category, reference)
     local rgb = reference.rgb
     if reference.from then
-        rgb = settings[reference.from][reference.byCategory and category or milestone]
+        rgb = savedColour(settings, reference.from, milestone, category)
     end
-    local packed = Colour.Opaque(assert(rgb))
-    if reference.towards then
-        return Colour.Blend(packed, Colour.Opaque(reference.towards), reference.amount)
-    end
-    return packed
+    return Colour.Opaque(assert(rgb))
 end
 
 ---@param style Style
 ---@param look MilestoneLook
 ---@param settings Settings
 ---@param milestone MilestoneId
----@return AnimationKind|nil animation nil unless the animation setting lets this milestone move, then a cycle for the colour pulse effect, otherwise the style's own, never a flow on a solid border
+---@return AnimationKind|nil animation nil unless the milestone is ticked in Animate at, then a cycle for Colour pulse, otherwise the style's own, never a flow on a solid border
 local function animationFor(style, look, settings, milestone)
-    local setting = settings.animation
-    local moves = setting == EVERY_MILESTONE
-        or (setting == ONLY_200M and milestone == MILESTONE_200M)
-    if not moves then
+    if not settings.milestonesAnimated[milestone] then
         return nil
     end
-    if settings.effect == COLOUR_CYCLE then
+    if settings.animation == COLOUR_PULSE then
         return CYCLE
     end
     if style.animation == FLOW and look.fill ~= GRADIENT then
@@ -72,15 +81,16 @@ end
 
 ---@param settings Settings
 ---@param milestone MilestoneId
+---@param category CategoryId
 ---@param animation AnimationKind|nil
 ---@return integer[]|nil cycle packed, colours 1, 2, 3 and 1 again, nil unless cycling
-local function cycleFor(settings, milestone, animation)
+local function cycleFor(settings, milestone, category, animation)
     if animation ~= CYCLE then
         return nil
     end
     local cycle = {}
     for index, source in ipairs(CYCLE_SOURCES) do
-        cycle[index] = Colour.Opaque(settings[source][milestone])
+        cycle[index] = Colour.Opaque(savedColour(settings, source, milestone, category))
     end
     return cycle
 end
@@ -108,7 +118,7 @@ function Paint.ForMilestone(milestone, settings, category)
     local style = Styles.BY_ID[settings.style]
     local look = style.milestones[milestone]
     local animation = animationFor(style, look, settings, milestone)
-    local cycle = cycleFor(settings, milestone, animation)
+    local cycle = cycleFor(settings, milestone, category, animation)
     local fill, references, glowReference = fillFor(look, cycle ~= nil)
     local colours = {}
     for index, reference in ipairs(references) do

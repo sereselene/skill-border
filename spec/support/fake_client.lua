@@ -247,6 +247,7 @@ end
 ---@field titles string[] each AddTitle's text, in order
 ---@field texts any[] each AddText's text or options, in order
 ---@field checkboxes table[] each AddCheckboxButton's choices and options, in order
+---@field radios table[] each AddRadioButton's choices and options, in order
 ---@field dropdowns table[] each AddComboBox, with its options, selected id and whether it's disabled
 ---@field pickers table[] each AddColourPicker, with its options, value, how often it was opened and whether it's disabled
 ---@field sections FakeSettingsView[] each AddCollapseButton, with its text and options, and like PrettyUI's no AddColourPicker or AddTabs
@@ -261,6 +262,7 @@ local function newSettingsHost(methods)
         titles = {},
         texts = {},
         checkboxes = {},
+        radios = {},
         dropdowns = {},
         pickers = {},
         sections = {},
@@ -277,6 +279,9 @@ local SECTION_METHODS = {
     end,
     AddCheckboxButton = function(view, choices, options)
         table.insert(view.checkboxes, { choices = choices, options = options })
+    end,
+    AddRadioButton = function(view, choices, options)
+        table.insert(view.radios, { choices = choices, options = options })
     end,
     AddComboBox = function(view, options)
         local dropdown = {

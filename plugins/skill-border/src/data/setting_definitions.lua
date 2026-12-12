@@ -28,6 +28,10 @@ local function forEveryMilestone(value)
     return defaults
 end
 
+---@type table<MilestoneId, boolean> only 200m moves on a fresh install
+local animatedByDefault = forEveryMilestone(false)
+animatedByDefault["200m"] = true
+
 ---@type table<string, true> every card sprite choice, by value
 local cardSpriteValues = {}
 for _, choice in ipairs(CardLooks.SPRITE_CHOICES) do
@@ -86,6 +90,34 @@ SettingDefinitions.SETTINGS = {
             elite = 0x9b6bd6,
         },
     },
+    categoryColours2 = {
+        key = "category_colour_2",
+        kind = "colour",
+        default = {
+            combat = 0xf0a4a4,
+            gathering = 0xaee1ae,
+            artisan = 0xead49e,
+            support = 0x9ec6f0,
+            elite = 0xcdb5eb,
+        },
+    },
+    categoryColours3 = {
+        key = "category_colour_3",
+        kind = "colour",
+        default = {
+            combat = 0x862b2b,
+            gathering = 0x377437,
+            artisan = 0x7f6524,
+            support = 0x245586,
+            elite = 0x5d4080,
+        },
+    },
+    colourBy = {
+        key = "colour_by",
+        kind = "choice",
+        choices = { milestone = true, category = true },
+        default = "milestone",
+    },
     milestonesShown = {
         key = "milestone_shown",
         kind = "switch",
@@ -108,14 +140,13 @@ SettingDefinitions.SETTINGS = {
     animation = {
         key = "animation",
         kind = "choice",
-        choices = { off = true, milestone200m = true, everyMilestone = true },
-        default = "milestone200m",
+        choices = { default = true, colourPulse = true },
+        default = "default",
     },
-    effect = {
-        key = "effect",
-        kind = "choice",
-        choices = { styleDefault = true, colourCycle = true },
-        default = "styleDefault",
+    milestonesAnimated = {
+        key = "milestone_animated",
+        kind = "switch",
+        default = animatedByDefault,
     },
     cardBackgrounds = {
         key = "card_backgrounds",

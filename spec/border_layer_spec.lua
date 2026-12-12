@@ -73,10 +73,20 @@ describe("border layer", function()
         end
     end
 
+    local EVERY_MILESTONE =
+        { ["99"] = true, ["110"] = true, ["120"] = true, ["150"] = true, ["200m"] = true }
+
+    ---@param ticked table<string, true> the milestones to tick in Animate at, every other one unticked
+    local function animateAt(ticked)
+        for milestone in pairs(settings.milestonesAnimated) do
+            settings.milestonesAnimated[milestone] = ticked[milestone] == true
+        end
+    end
+
     before_each(function()
         FakeClient.InstallDatabase()
         settings = SavedSettings.Load()
-        settings.animation = "off"
+        animateAt({})
         tab = FakeClient.InstallSkillsTab()
         milestones = { [0] = "99", [14] = "200m" }
     end)
@@ -340,7 +350,7 @@ describe("border layer", function()
         "makes both canvases again on the next tick when the card layer is rebuilt, and keeps animating",
         function()
             settings.style = "glow"
-            settings.animation = "milestone200m"
+            animateAt({ ["200m"] = true })
             BorderLayer.Update(milestones, settings)
             tab.canvases[1].destroyed, tab.canvases[2].destroyed = true, true
             BorderLayer.Update(milestones, settings)
@@ -381,9 +391,11 @@ describe("border layer", function()
         assert.are.equal(moves, #tab.moves)
     end)
 
-    it("draws Rainbow by category as gradients, with its 200m glow inside the border", function()
-        settings.style = "category"
+    it("draws Mastery as gradients, with its 200m glow inside the border", function()
+        settings.style = "mastery"
+        settings.colourBy = "category"
         settings.categoryColours.combat = 0x204060
+        settings.categoryColours2.combat = 0x8496a8
         settings.categoryColours.gathering = 0x5cc25c
         milestones = { [0] = "110", [14] = "200m" }
         BorderLayer.Update(milestones, settings)
@@ -413,8 +425,8 @@ describe("border layer", function()
     end)
 
     it("flows the rainbow round the border and back to its first colour after 150 ticks", function()
-        settings.style = "category"
-        settings.animation = "milestone200m"
+        settings.style = "mastery"
+        animateAt({ ["200m"] = true })
         milestones = { [14] = "200m" }
         BorderLayer.Update(milestones, settings)
         local canvas = animationCanvas()
@@ -432,7 +444,7 @@ describe("border layer", function()
         "draws an animated tile on the animation canvas only, and back on the main one when off",
         function()
             settings.style = "glow"
-            settings.animation = "milestone200m"
+            animateAt({ ["200m"] = true })
             BorderLayer.Update(milestones, settings)
             assert.are.same(
                 strips({ { 0, 0, 60, 27, 1, 0xa7b0baff }, { 1, 1, 58, 25, 1, 0xa7b0ba99 } }),
@@ -440,7 +452,7 @@ describe("border layer", function()
             )
             assert.are.equal(6 * 4, #rectangles(animationCanvas()))
             assert.are.equal(120, rectangles(animationCanvas())[1][1])
-            settings.animation = "off"
+            animateAt({})
             BorderLayer.MarkChanged()
             BorderLayer.Update(milestones, settings)
             assert.are.equal(8 * 4, #rectangles())
@@ -452,7 +464,7 @@ describe("border layer", function()
         "pulses by fading only the animation canvas from 100% to 40% and back, then not for Ombre",
         function()
             settings.style = "glow"
-            settings.animation = "everyMilestone"
+            animateAt(EVERY_MILESTONE)
             BorderLayer.Update(milestones, settings)
             local canvas = animationCanvas()
             local drawn = #canvas.rectangles
@@ -482,7 +494,7 @@ describe("border layer", function()
         "flows by redrawing only the animated tile each tick, back to the start after 150",
         function()
             settings.style = "ombre"
-            settings.animation = "milestone200m"
+            animateAt({ ["200m"] = true })
             settings.milestoneColours["200m"] = 0x112233
             settings.milestoneColours2["200m"] = 0x445566
             BorderLayer.Update(milestones, settings)
@@ -508,7 +520,7 @@ describe("border layer", function()
 
     it("loops Ombre from start to end and back at 99 when every milestone animates", function()
         settings.style = "ombre"
-        settings.animation = "everyMilestone"
+        animateAt(EVERY_MILESTONE)
         settings.milestoneColours["99"] = 0x112233
         settings.milestoneColours2["99"] = 0x445566
         milestones = { [0] = "99" }
@@ -529,8 +541,8 @@ describe("border layer", function()
 
     it("pulses the border and its glow lines through colours 1, 2 and 3 every 200 ticks", function()
         settings.style = "glow"
-        settings.effect = "colourCycle"
-        settings.animation = "milestone200m"
+        settings.animation = "colourPulse"
+        animateAt({ ["200m"] = true })
         settings.milestoneColours["200m"] = 0x102030
         settings.milestoneColours2["200m"] = 0x204060
         settings.milestoneColours3["200m"] = 0x203040
@@ -560,9 +572,9 @@ describe("border layer", function()
     end)
 
     it("draws a gradient style in one colour while it cycles", function()
-        settings.effect = "colourCycle"
-        settings.animation = "everyMilestone"
-        for _, style in ipairs({ "ombre", "category" }) do
+        settings.animation = "colourPulse"
+        animateAt(EVERY_MILESTONE)
+        for _, style in ipairs({ "ombre", "mastery" }) do
             settings.style = style
             BorderLayer.MarkChanged()
             tick(2)
@@ -586,7 +598,7 @@ describe("border layer", function()
         assert.are.equal(1, canvas.draws)
         assert.are.equal(1, #canvas.alphas)
         settings.style = "glow"
-        settings.animation = "everyMilestone"
+        animateAt(EVERY_MILESTONE)
         BorderLayer.MarkChanged()
         tick(1)
         local alphas = #canvas.alphas
@@ -604,5 +616,22 @@ describe("border layer", function()
         tab.grid.visibleGlobal = true
         tick(1)
         assert.are.equal(redraws + 1, canvas.draws)
+    end)
+
+    it("draws nothing at a hidden milestone, even when ticked in Animate at", function()
+        settings.style = "glow"
+        settings.milestonesShown["200m"] = false
+        animateAt(EVERY_MILESTONE)
+        for _, animation in ipairs({ "default", "colourPulse" }) do
+            settings.animation = animation
+            BorderLayer.MarkChanged()
+            tick(2)
+            assert.are.same({}, rectangles())
+            local animated = rectangles(animationCanvas())
+            assert.are.equal(2 * 4, #animated)
+            for _, rectangle in ipairs(animated) do
+                assert.is_true(rectangle[1] < 60)
+            end
+        end
     end)
 end)

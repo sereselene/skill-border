@@ -14,6 +14,16 @@ describe("paint", function()
 
     after_each(FakeClient.RemoveAll)
 
+    ---@param ticked table<string, true> the milestones to tick in Animate at, every other one unticked
+    local function animateAt(ticked)
+        for _, row in ipairs(XpTable.MILESTONES) do
+            settings.milestonesAnimated[row.milestone] = ticked[row.milestone] == true
+        end
+    end
+
+    local EVERY_MILESTONE =
+        { ["99"] = true, ["110"] = true, ["120"] = true, ["150"] = true, ["200m"] = true }
+
     it("paints Original as a solid border in the milestone colour", function()
         assert.are.same(
             { fill = "solid", colours = { 0xd4a93cff }, inset = 0, thickness = 1 },
@@ -86,43 +96,52 @@ describe("paint", function()
         end
     end)
 
-    it("moves Glow with a pulse and Ombre with a flow, only where the setting allows", function()
+    it("moves Glow with a pulse and Ombre with a flow, only at 200m on a fresh install", function()
         for style, animation in pairs({ glow = "pulse", ombre = "flow" }) do
             settings.style = style
-            settings.animation = "milestone200m"
             assert.are.equal(animation, Paint.ForMilestone("200m", settings, "combat").animation)
             assert.is_nil(Paint.ForMilestone("150", settings, "combat").animation)
-            settings.animation = "everyMilestone"
-            assert.are.equal(animation, Paint.ForMilestone("99", settings, "combat").animation)
-            settings.animation = "off"
-            assert.is_nil(Paint.ForMilestone("200m", settings, "combat").animation)
         end
         settings.style = "solid"
-        settings.animation = "everyMilestone"
+        animateAt(EVERY_MILESTONE)
         assert.is_nil(Paint.ForMilestone("200m", settings, "combat").animation)
-        settings.style = "category"
+        settings.style = "mastery"
         assert.is_nil(Paint.ForMilestone("99", settings, "combat").animation)
         assert.are.equal("flow", Paint.ForMilestone("110", settings, "combat").animation)
     end)
 
-    it("cycles every style for Colour pulse, only where the Animation setting allows", function()
-        settings.effect = "colourCycle"
+    it("animates only the milestones ticked in Animate at, by Default or Colour pulse", function()
+        settings.style = "ombre"
+        for animation, kind in pairs({ default = "flow", colourPulse = "cycle" }) do
+            settings.animation = animation
+            for _, ticked in ipairs({ { ["99"] = true, ["150"] = true }, {}, EVERY_MILESTONE }) do
+                animateAt(ticked)
+                for _, row in ipairs(XpTable.MILESTONES) do
+                    local paint = assert(Paint.ForMilestone(row.milestone, settings, "combat"))
+                    assert.are.equal(ticked[row.milestone] and kind or nil, paint.animation)
+                end
+            end
+        end
+    end)
+
+    it("cycles every style for Colour pulse, only at the milestones ticked", function()
+        settings.animation = "colourPulse"
         for style in pairs(Styles.BY_ID) do
             settings.style = style
-            settings.animation = "milestone200m"
+            animateAt({ ["200m"] = true })
             assert.are.equal("cycle", Paint.ForMilestone("200m", settings, "combat").animation)
             assert.is_nil(Paint.ForMilestone("150", settings, "combat").animation)
-            settings.animation = "everyMilestone"
+            animateAt(EVERY_MILESTONE)
             assert.are.equal("cycle", Paint.ForMilestone("99", settings, "combat").animation)
-            settings.animation = "off"
+            animateAt({})
             assert.is_nil(Paint.ForMilestone("200m", settings, "combat").animation)
             assert.is_nil(Paint.ForMilestone("200m", settings, "combat").cycle)
         end
     end)
 
     it("paints a pulsing border and glow in colour 1, pulsing through 1, 2 and 3", function()
-        settings.effect = "colourCycle"
-        settings.style = "category"
+        settings.animation = "colourPulse"
+        settings.style = "mastery"
         settings.categoryColours.combat = 0x998877
         settings.milestoneColours["200m"] = 0x102030
         settings.milestoneColours2["200m"] = 0x204060
@@ -136,7 +155,7 @@ describe("paint", function()
 
     it("uses colour 1 for the still border and the pulse, and 2 and 3 only to pulse", function()
         settings.style = "glow"
-        settings.animation = "everyMilestone"
+        animateAt(EVERY_MILESTONE)
         local still = Paint.ForMilestone("99", settings, "combat")
         settings.milestoneColours2["99"] = 0x204060
         settings.milestoneColours3["99"] = 0x305070
@@ -145,28 +164,87 @@ describe("paint", function()
         local glow = assert(Paint.ForMilestone("99", settings, "combat"))
         assert.are.same({ 0x102030ff }, glow.colours)
         assert.are.equal(0x102030ff, assert(glow.glow).colour)
-        settings.effect = "colourCycle"
+        settings.animation = "colourPulse"
         local pulse = assert(Paint.ForMilestone("99", settings, "combat"))
         assert.are.same({ 0x102030ff }, pulse.colours)
         assert.are.same({ 0x102030ff, 0x204060ff, 0x305070ff, 0x102030ff }, pulse.cycle)
     end)
 
-    it("paints Rainbow by category in the skill's category colour and its shades", function()
-        settings.style = "category"
-        settings.categoryColours.combat = 0x204060
+    it("paints Mastery from 110 to 150 in each milestone's default colours 2 and 3", function()
+        settings.style = "mastery"
         local function coloursAt(milestone)
             return Paint.ForMilestone(milestone, settings, "combat").colours
         end
-        assert.are.same({ 0x204060ff }, coloursAt("99"))
-        assert.are.same({ 0x204060ff, 0x8496a8ff }, coloursAt("110"))
-        assert.are.same({ 0x204060ff, 0x8496a8ff, 0xffffffff }, coloursAt("120"))
-        assert.are.same({ 0x152a3eff, 0x204060ff, 0x9ba9b7ff }, coloursAt("150"))
-        settings.categoryColours.combat = 0x112233
-        assert.are.same({ 0x112233ff }, coloursAt("99"))
+        assert.are.same({ 0xc27a3fff, 0xe1bd9fff }, coloursAt("110"))
+        assert.are.same({ 0xd4a93cff, 0xead49eff, 0xffffffff }, coloursAt("120"))
+        assert.are.same({ 0x5d4080ff, 0x9b6bd6ff, 0xcdb5ebff }, coloursAt("150"))
+        assert.is_true(#coloursAt("200m") > 3)
+    end)
+
+    it("paints Mastery in colours 1, 2 and 3, by milestone or category, never a shade", function()
+        settings.style = "mastery"
+        local CATEGORY = { 0xa0a0a0, 0xb0b0b0, 0xc0c0c0 }
+        for index, row in ipairs(XpTable.MILESTONES) do
+            settings.milestoneColours[row.milestone] = 0x100000 + index
+            settings.milestoneColours2[row.milestone] = 0x200000 + index
+            settings.milestoneColours3[row.milestone] = 0x300000 + index
+        end
+        settings.categoryColours.combat = CATEGORY[1]
+        settings.categoryColours2.combat = CATEGORY[2]
+        settings.categoryColours3.combat = CATEGORY[3]
+        local function coloursAt(milestone)
+            return Paint.ForMilestone(milestone, settings, "combat").colours
+        end
+        for _, colourBy in ipairs({ "milestone", "category" }) do
+            settings.colourBy = colourBy
+            ---@param number integer colour 1, 2 or 3
+            ---@param index integer the milestone's place in the list
+            ---@return integer packed what Mastery should read
+            local function colour(number, index)
+                if colourBy == "category" then
+                    return CATEGORY[number] << 8 | 0xff
+                end
+                return (0x100000 * number + index) << 8 | 0xff
+            end
+            assert.are.same({ colour(1, 1) }, coloursAt("99"))
+            assert.are.same({ colour(1, 2), colour(2, 2) }, coloursAt("110"))
+            assert.are.same({ colour(1, 3), colour(2, 3), 0xffffffff }, coloursAt("120"))
+            assert.are.same({ colour(3, 4), colour(1, 4), colour(2, 4) }, coloursAt("150"))
+            local top = assert(Paint.ForMilestone("200m", settings, "combat"))
+            assert.are.equal(0xff3b3bff, top.colours[1])
+            assert.are.equal(colour(1, 5), assert(top.glow).colour)
+        end
+    end)
+
+    it("reads the skill category's colours 1, 2 and 3 for every style by category", function()
+        settings.colourBy = "category"
+        animateAt(EVERY_MILESTONE)
+        settings.categoryColours.gathering = 0x102030
+        settings.categoryColours2.gathering = 0x204060
+        settings.categoryColours3.gathering = 0x305070
+        settings.categoryColours.combat = 0x998877
+        for _, row in ipairs(XpTable.MILESTONES) do
+            settings.milestoneColours[row.milestone] = 0x111111
+            settings.milestoneColours2[row.milestone] = 0x222222
+            settings.milestoneColours3[row.milestone] = 0x333333
+        end
+        local function paintAt(milestone)
+            return assert(Paint.ForMilestone(milestone, settings, "gathering"))
+        end
+        assert.are.same({ 0x102030ff }, paintAt("120").colours)
+        settings.style = "glow"
+        assert.are.equal(0x102030ff, assert(paintAt("120").glow).colour)
+        settings.style = "ombre"
+        assert.are.same({ 0x102030ff, 0x204060ff }, paintAt("120").colours)
+        assert.are.same({ 0x102030ff, 0x204060ff, 0x102030ff }, paintAt("200m").colours)
+        settings.animation = "colourPulse"
+        assert.are.same({ 0x102030ff }, paintAt("120").colours)
+        assert.are.same({ 0x102030ff, 0x204060ff, 0x305070ff, 0x102030ff }, paintAt("120").cycle)
     end)
 
     it("gives each category its own colours, and every category the rainbow at 200m", function()
-        settings.style = "category"
+        settings.style = "mastery"
+        settings.colourBy = "category"
         settings.categoryColours.combat = 0x204060
         settings.categoryColours.gathering = 0x5cc25c
         assert.are_not.same(
@@ -182,8 +260,9 @@ describe("paint", function()
         assert.are.equal(0x5cc25cff, gathering.glow.colour)
     end)
 
-    it("leaves Rainbow by category alone when any milestone colour changes", function()
-        settings.style = "category"
+    it("leaves Mastery alone when milestone colours change, by Skill category", function()
+        settings.style = "mastery"
+        settings.colourBy = "category"
         local before = {}
         for _, row in ipairs(XpTable.MILESTONES) do
             before[row.milestone] = Paint.ForMilestone(row.milestone, settings, "artisan")

@@ -25,7 +25,7 @@ local XpTable = require("src/data/xp_table")
 ---@field enabledWhen table<string, SettingCondition[]>|nil by colour setting, the conditions that enable its controls when any one holds, others always are enabled
 
 ---@class ChoiceRow
----@field kind "choice"
+---@field kind "choice"|"radio" a dropdown, or radio buttons on one line in data order
 ---@field label string
 ---@field setting string the setting the row saves
 ---@field choices Choice[]
@@ -47,7 +47,7 @@ local XpTable = require("src/data/xp_table")
 
 ---@class SettingsSection
 ---@field heading string|nil a title over the rows, nil for none
----@field usedWhen SettingCondition|nil puts the section first among the headed ones, marked in use, when the setting has the value
+---@field shownWhen SettingCondition|nil builds the section only while it holds, nil for always
 ---@field rows SettingsRow[]
 
 ---@class SettingsTab
@@ -56,7 +56,6 @@ local XpTable = require("src/data/xp_table")
 
 local SettingsOptions = {}
 
-SettingsOptions.IN_USE_LABEL = "%s (In use)"
 SettingsOptions.CUSTOM_COLOUR = "custom"
 
 ---@type Choice[] each named colour as 0xRRGGBB, then Custom
@@ -113,24 +112,24 @@ local function choiceRow(label, setting, choices)
 end
 
 ---@type SettingCondition
-local PULSE_ON = { setting = "effect", value = "colourCycle" }
+local PULSE_ON = { setting = "animation", value = "colourPulse" }
 ---@type SettingCondition
 local OMBRE_ON = { setting = "style", value = "ombre" }
+---@type SettingCondition
+local MASTERY_ON = { setting = "style", value = "mastery" }
 
 ---@type table<string, SettingCondition[]>
-local MILESTONE_COLOURS_ENABLED_WHEN = {
-    milestoneColours2 = { OMBRE_ON, PULSE_ON },
-    milestoneColours3 = { PULSE_ON },
+local COLOURS_ENABLED_WHEN = {
+    milestoneColours2 = { OMBRE_ON, MASTERY_ON, PULSE_ON },
+    milestoneColours3 = { MASTERY_ON, PULSE_ON },
+    categoryColours2 = { OMBRE_ON, MASTERY_ON, PULSE_ON },
+    categoryColours3 = { MASTERY_ON, PULSE_ON },
 }
 
 ---@type Switch[]
 local milestoneSwitches = {}
 ---@type SettingsRow[]
-local milestoneRows = {
-    textRow(
-        "Colour 1 is the border colour. Ombre blends colours 1 and 2. Colour pulse fades through 1, 2 and 3."
-    ),
-}
+local milestoneRows = {}
 ---@type SettingsRow[]
 local cardRows = {
     {
@@ -150,7 +149,7 @@ for _, row in ipairs(XpTable.MILESTONES) do
         milestone,
         { "milestoneColours", "milestoneColours2", "milestoneColours3" }
     )
-    milestoneRow.enabledWhen = MILESTONE_COLOURS_ENABLED_WHEN
+    milestoneRow.enabledWhen = COLOURS_ENABLED_WHEN
     table.insert(milestoneRows, milestoneRow)
     local cardRow = colourRow(label, milestone, { "cardTints" })
     cardRow.cardSpriteSetting = "cardSprites"
@@ -164,13 +163,19 @@ local CATEGORY_LABELS = {
     { category = "gathering", label = "Gathering" },
     { category = "artisan", label = "Artisan" },
     { category = "support", label = "Support" },
-    { category = "elite", label = "Elite (Invention)" },
+    { category = "elite", label = "Elite" },
 }
 
 ---@type SettingsRow[]
 local categoryRows = {}
 for _, entry in ipairs(CATEGORY_LABELS) do
-    table.insert(categoryRows, colourRow(entry.label, entry.category, { "categoryColours" }))
+    local categoryRow = colourRow(
+        entry.label,
+        entry.category,
+        { "categoryColours", "categoryColours2", "categoryColours3" }
+    )
+    categoryRow.enabledWhen = COLOURS_ENABLED_WHEN
+    table.insert(categoryRows, categoryRow)
 end
 
 ---@type Choice[] every style, by the name players see
@@ -185,18 +190,18 @@ SettingsOptions.TABS = {
         label = "Borders",
         sections = {
             {
+                heading = "Show borders at",
                 rows = {
-                    choiceRow("Style", "style", styleChoices),
-                    choiceRow("Effect", "effect", {
-                        { label = "Style default", value = "styleDefault" },
-                        { label = "Colour pulse", value = PULSE_ON.value },
-                    }),
-                    choiceRow("Animation", "animation", {
-                        { label = "Off", value = "off" },
-                        { label = "200m only", value = "milestone200m" },
-                        { label = "Every milestone", value = "everyMilestone" },
-                    }),
-                    textRow("Animation picks which milestones move. Effect picks how they move."),
+                    {
+                        kind = "switches",
+                        setting = "milestonesShown",
+                        switches = milestoneSwitches,
+                    },
+                },
+            },
+            {
+                heading = "Border size",
+                rows = {
                     choiceRow("Thickness", "borderThickness", {
                         { label = "1 pixel", value = 1 },
                         { label = "2 pixels", value = 2 },
@@ -209,27 +214,49 @@ SettingsOptions.TABS = {
                     }),
                 },
             },
+        },
+    },
+    {
+        label = "Style",
+        sections = {
             {
-                heading = "Show borders at",
+                rows = {
+                    choiceRow("Style", "style", styleChoices),
+                    choiceRow("Animation", "animation", {
+                        { label = "Default", value = "default" },
+                        { label = "Colour pulse", value = PULSE_ON.value },
+                    }),
+                },
+            },
+            {
+                heading = "Animate at",
                 rows = {
                     {
                         kind = "switches",
-                        setting = "milestonesShown",
+                        setting = "milestonesAnimated",
                         switches = milestoneSwitches,
                     },
                 },
             },
-        },
-    },
-    {
-        label = "Colours",
-        sections = {
-            { heading = "Milestone colours", rows = milestoneRows },
             {
-                heading = "Category colours",
-                usedWhen = { setting = "style", value = "category" },
-                rows = categoryRows,
+                heading = "Colours",
+                rows = {
+                    {
+                        kind = "radio",
+                        label = "Colour by",
+                        setting = "colourBy",
+                        choices = {
+                            { label = "Milestone", value = "milestone" },
+                            { label = "Skill category", value = "category" },
+                        },
+                    },
+                    textRow(
+                        "Colour 1 is the border colour. Ombre blends colours 1 and 2. Colour pulse fades through 1, 2 and 3."
+                    ),
+                },
             },
+            { shownWhen = { setting = "colourBy", value = "milestone" }, rows = milestoneRows },
+            { shownWhen = { setting = "colourBy", value = "category" }, rows = categoryRows },
         },
     },
     { label = "Cards", sections = { { rows = cardRows } } },

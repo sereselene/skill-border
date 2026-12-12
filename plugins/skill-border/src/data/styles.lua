@@ -4,14 +4,11 @@ Every border style as data: the name players see, and the look at each milestone
 
 ---@alias FillKind "solid"|"gradient"
 ---@alias AnimationKind "pulse"|"flow"|"cycle"
----@alias ColourSource "milestoneColours"|"milestoneColours2"|"categoryColours"
+---@alias ColourSource "milestoneColours"|"milestoneColours2"|"milestoneColours3"
 
 ---@class ColourRef
 ---@field from ColourSource|nil the setting the colour comes from, nil for a fixed colour
----@field byCategory boolean|nil read the setting for the skill's category, not the milestone
 ---@field rgb integer|nil the fixed 0xRRGGBB colour, when from is nil
----@field towards integer|nil 0xRRGGBB to blend the colour towards, nil to leave it
----@field amount number|nil how far to blend it, from 0 to 1
 
 ---@class GlowLook
 ---@field colour ColourRef
@@ -31,16 +28,13 @@ local Styles = {}
 
 local MILESTONE_COLOUR = { from = "milestoneColours" }
 local MILESTONE_COLOUR_2 = { from = "milestoneColours2" }
+local MILESTONE_COLOUR_3 = { from = "milestoneColours3" }
 
 local OMBRE_LOOK = { fill = "gradient", colours = { MILESTONE_COLOUR, MILESTONE_COLOUR_2 } }
 
 local ORIGINAL_LOOK = { fill = "solid", colours = { MILESTONE_COLOUR } }
 
 local WHITE = 0xffffff
-local BLACK = 0x000000
-local CATEGORY_COLOUR = { from = "categoryColours", byCategory = true }
-local CATEGORY_LIGHTER =
-    { from = "categoryColours", byCategory = true, towards = WHITE, amount = 0.45 }
 local RAINBOW_RED = { rgb = 0xff3b3b }
 local RAINBOW = {
     RAINBOW_RED,
@@ -99,28 +93,24 @@ Styles.BY_ID = {
             },
         },
     },
-    category = {
-        name = "Rainbow by category",
+    mastery = {
+        name = "Mastery",
         animation = "flow",
         milestones = {
-            ["99"] = { fill = "solid", colours = { CATEGORY_COLOUR } },
-            ["110"] = { fill = "gradient", colours = { CATEGORY_COLOUR, CATEGORY_LIGHTER } },
+            ["99"] = ORIGINAL_LOOK,
+            ["110"] = OMBRE_LOOK,
             ["120"] = {
                 fill = "gradient",
-                colours = { CATEGORY_COLOUR, CATEGORY_LIGHTER, { rgb = WHITE } },
+                colours = { MILESTONE_COLOUR, MILESTONE_COLOUR_2, { rgb = WHITE } },
             },
             ["150"] = {
                 fill = "gradient",
-                colours = {
-                    { from = "categoryColours", byCategory = true, towards = BLACK, amount = 0.35 },
-                    CATEGORY_COLOUR,
-                    { from = "categoryColours", byCategory = true, towards = WHITE, amount = 0.55 },
-                },
+                colours = { MILESTONE_COLOUR_3, MILESTONE_COLOUR, MILESTONE_COLOUR_2 },
             },
             ["200m"] = {
                 fill = "gradient",
                 colours = RAINBOW,
-                glow = { colour = CATEGORY_COLOUR, strength = 3 },
+                glow = { colour = MILESTONE_COLOUR, strength = 3 },
             },
         },
     },

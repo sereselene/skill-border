@@ -52,6 +52,23 @@ local shownTab = 1
 ---@type ConditionalControl[] the mounted controls enabled only while one of their conditions holds
 local conditionalControls = {}
 
+---@type any|nil the settings layer the page is open in, kept to build it again
+local openComponent = nil
+---@type Settings|nil
+local openSettings = nil
+---@type boolean a saved change shows or hides a section, so the next Update builds the page again
+local rebuildDue = false
+
+---@type table<string, true> each setting a section's shownWhen names
+local REBUILDING_SETTINGS = {}
+for _, tab in ipairs(SettingsOptions.TABS) do
+    for _, section in ipairs(tab.sections) do
+        if section.shownWhen ~= nil then
+            REBUILDING_SETTINGS[section.shownWhen.setting] = true
+        end
+    end
+end
+
 ---@param handler function
 ---@return function guarded the handler, run through Safe.Call
 local function guarded(handler)
@@ -117,6 +134,7 @@ local function change(settings, name, value, entry)
     if SavedSettings.Set(settings, name, value, entry) then
         BorderLayer.MarkChanged()
         refreshEnabled(settings)
+        rebuildDue = rebuildDue or REBUILDING_SETTINGS[name] == true
     end
 end
 
@@ -256,6 +274,24 @@ end
 
 ---@param host any
 ---@param settings Settings
+---@param row ChoiceRow
+local function addRadioRow(host, settings, row)
+    host:AddText({ text = row.label, width = LABEL_WIDTH })
+    local choices = {}
+    for index, choice in ipairs(row.choices) do
+        choices[index] = { text = choice.label, value = choice.value }
+    end
+    host:AddRadioButton(choices, {
+        inline = true,
+        selectedValue = valueOf(settings, row.setting),
+        onChange = guarded(function(_, value)
+            change(settings, row.setting, value)
+        end),
+    })
+end
+
+---@param host any
+---@param settings Settings
 ---@param row SwitchRow
 local function addSwitchRow(host, settings, row)
     local choices = {}
@@ -279,6 +315,7 @@ local ROW_BUILDERS = {
     text = addTextRow,
     colour = addColourRow,
     choice = addChoiceRow,
+    radio = addRadioRow,
     switches = addSwitchRow,
 }
 
@@ -286,30 +323,15 @@ local ROW_BUILDERS = {
 ---@param settings Settings
 ---@param section SettingsSection
 local function addSection(page, settings, section)
-    local heading = section.heading
-    if heading ~= nil then
-        local inUse = holds(settings, section.usedWhen)
-        page:AddTitle(inUse and string.format(SettingsOptions.IN_USE_LABEL, heading) or heading)
+    if section.shownWhen ~= nil and not holds(settings, section.shownWhen) then
+        return
+    end
+    if section.heading ~= nil then
+        page:AddTitle(section.heading)
     end
     for _, row in ipairs(section.rows) do
         ROW_BUILDERS[row.kind](page, settings, row)
     end
-end
-
----@param settings Settings
----@param sections SettingsSection[]
----@return SettingsSection[] ordered those without a heading, then those in use, then the rest, each in their order
-local function inUseFirst(settings, sections)
-    local ordered, frontCount = {}, 0
-    for _, section in ipairs(sections) do
-        if section.heading == nil or holds(settings, section.usedWhen) then
-            frontCount = frontCount + 1
-            table.insert(ordered, frontCount, section)
-        else
-            table.insert(ordered, section)
-        end
-    end
-    return ordered
 end
 
 ---@param component any
@@ -335,7 +357,7 @@ local function build(component, settings)
     })
     for index, tab in ipairs(SettingsOptions.TABS) do
         local page = tabs:GetPage(index)
-        for _, section in ipairs(inUseFirst(settings, tab.sections)) do
+        for _, section in ipairs(tab.sections) do
             Safe.CallNamed(tab.label, addSection, page, settings, section)
         end
     end
@@ -350,7 +372,15 @@ end
 ---@param settings Settings the app's settings, changed in place
 function SettingsPage.Open(component, settings)
     SettingsPage.Close()
+    openComponent, openSettings = component, settings
     Safe.Call(build, component, settings)
+end
+
+---Builds the page again on the same tab when a rebuild is due, from the Logic tick so no control is destroyed inside its own onChange.
+function SettingsPage.Update()
+    if rebuildDue then
+        SettingsPage.Open(openComponent, assert(openSettings))
+    end
 end
 
 function SettingsPage.Close()
@@ -359,6 +389,8 @@ function SettingsPage.Close()
     end
     view = nil
     conditionalControls = {}
+    openComponent, openSettings = nil, nil
+    rebuildDue = false
 end
 
 return SettingsPage

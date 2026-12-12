@@ -91,7 +91,7 @@ describe("app", function()
             local views = FakeClient.InstallSettingsView()
             App.Setup()
             handlers.SettingsLayerReady({ component = { width = 400, height = 300 } })
-            local dropdown = views[1].tabs.pages[2].dropdowns[13]
+            local dropdown = views[1].tabs.pages[2].dropdowns[15]
             for _, entry in ipairs(dropdown.options.entries) do
                 if entry.label == "Gold" then
                     dropdown.options.onChange(
@@ -108,6 +108,22 @@ describe("app", function()
             assert.is_true(views[1].destroyed)
         end
     )
+
+    it("builds the settings page again from the Logic handler after Colour by changes", function()
+        FakeClient.InstallSkillsTab()
+        local views = FakeClient.InstallSettingsView()
+        App.Setup()
+        handlers.SettingsLayerReady({ component = { width = 400, height = 300 } })
+        local radio = views[1].tabs.pages[2].radios[1]
+        radio.options.onChange(radio, "category")
+        assert.are.equal(1, #views)
+        handlers.Logic()
+        assert.are.equal(2, #views)
+        assert.is_true(views[1].destroyed)
+        handlers.Logic()
+        assert.are.equal(2, #views)
+        App.Shutdown()
+    end)
 
     it("shows a card background from the Logic handler, and restores it on shutdown", function()
         FakeClient.InstallDatabase({
