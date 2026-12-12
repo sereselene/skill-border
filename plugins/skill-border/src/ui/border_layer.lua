@@ -1,10 +1,11 @@
 --[[
-Draws each skill's border in the Skills tab's card layer, under the icons and numbers: still borders on one canvas, redrawn only on a change, and animated ones on a second canvas in front.
+Draws each skill's card and border in the Skills tab's card layer, under the icons and numbers: cards then still borders on one canvas, redrawn only on a change, and animated borders on one in front.
 ]]
 
 local BorderAnimation = require("src/ui/border_animation")
 local Paint = require("src/core/paint")
 local Safe = require("src/core/safe")
+local SkillXp = require("src/core/skill_xp")
 local Skills = require("src/data/skills")
 local SkillsTab = require("src/ui/skills_tab")
 local TileDrawing = require("src/ui/tile_drawing")
@@ -12,6 +13,7 @@ local TileDrawing = require("src/ui/tile_drawing")
 local BorderLayer = {}
 
 local CANVAS_IDS = { categoryID = "auto" }
+local CHECK_TICKS = 25
 
 ---@class LayerCanvas
 ---@field component any
@@ -29,12 +31,14 @@ local CANVAS_IDS = { categoryID = "auto" }
 ---@field gridScrollX number|nil
 ---@field gridScrollY number|nil
 ---@field changed boolean since the last draw
+---@field boostedBySkillId table<integer, boolean> at the last check
+---@field ticks integer Logic ticks since the last check
 
 ---@type BorderLayerState
 local layer
 
 local function resetLayer()
-    layer = { changed = true }
+    layer = { changed = true, boostedBySkillId = {}, ticks = 0 }
 end
 
 local function exists(canvas)
@@ -93,33 +97,69 @@ local function place(component, grid)
     component:SetSize(grid.width, grid.height)
 end
 
+---@return integer left
+---@return integer top
+local function placeOf(part, origin)
+    local position = part.xyGlobal
+    return position.x - origin.x, position.y - origin.y
+end
+
 local function draw(grid, milestoneBySkillId, settings)
     local canvas, animationCanvas = layer.mainCanvas.component, layer.animationCanvas.component
     place(canvas, grid)
     place(animationCanvas, grid)
     canvas:Clear()
     local origin = grid.xyGlobal
-    local animatedTiles = {}
+    local stillTiles, animatedTiles = {}, {}
     for skillId, skill in pairs(Skills.BY_SKILL_ID) do
-        local paint = Paint.ForMilestone(milestoneBySkillId[skillId], settings, skill.category)
+        local paint = Paint.ForMilestone(
+            milestoneBySkillId[skillId],
+            settings,
+            skill.category,
+            layer.boostedBySkillId[skillId]
+        )
         local tile = paint and SkillsTab.FindTilePart(SkillsTab.TILE_GRID, skill.tileId)
         if paint and tile then
-            local position = tile.xyGlobal
-            local left, top = position.x - origin.x, position.y - origin.y
-            if paint.animation then
-                table.insert(animatedTiles, {
-                    left = left,
-                    top = top,
-                    width = tile.width,
-                    height = tile.height,
-                    paint = paint,
-                })
-            else
-                TileDrawing.Draw(canvas, left, top, tile, paint)
+            local card = paint.card and SkillsTab.FindTilePart(SkillsTab.CARD_LAYER, skill.tileId)
+            if card then
+                local left, top = placeOf(card, origin)
+                TileDrawing.DrawCard(canvas, left, top, card, paint)
             end
+            local left, top = placeOf(tile, origin)
+            table.insert(paint.animation and animatedTiles or stillTiles, {
+                left = left,
+                top = top,
+                width = tile.width,
+                height = tile.height,
+                paint = paint,
+            })
         end
     end
+    for _, tile in ipairs(stillTiles) do
+        TileDrawing.Draw(canvas, tile.left, tile.top, tile, tile.paint)
+    end
     BorderAnimation.Draw(animationCanvas, animatedTiles)
+end
+
+local function checkBoosts()
+    for skillId in pairs(Skills.BY_SKILL_ID) do
+        local boosted = SkillXp.BoostedOrDrained(skillId)
+        if boosted ~= (layer.boostedBySkillId[skillId] == true) then
+            layer.boostedBySkillId[skillId] = boosted
+            layer.changed = true
+        end
+    end
+end
+
+local function check()
+    layer.ticks = layer.ticks + 1
+    if layer.ticks < CHECK_TICKS then
+        return
+    end
+    layer.ticks = 0
+    layer.mainCanvas.component:MoveToFront()
+    layer.animationCanvas.component:MoveToFront()
+    checkBoosts()
 end
 
 local function update(milestoneBySkillId, settings)
@@ -134,6 +174,7 @@ local function update(milestoneBySkillId, settings)
     if not (exists(layer.mainCanvas) and exists(layer.animationCanvas)) then
         createCanvases()
     end
+    check()
     if gridChanged(grid) or layer.changed then
         draw(grid, milestoneBySkillId, settings)
         layer.changed = false
@@ -153,17 +194,6 @@ end
 ---@param settings Settings
 function BorderLayer.Update(milestoneBySkillId, settings)
     Safe.Call(update, milestoneBySkillId, settings)
-end
-
-local function bringToFront()
-    if exists(layer.mainCanvas) and exists(layer.animationCanvas) then
-        layer.mainCanvas.component:MoveToFront()
-        layer.animationCanvas.component:MoveToFront()
-    end
-end
-
-function BorderLayer.BringToFront()
-    Safe.Call(bringToFront)
 end
 
 function BorderLayer.MarkChanged()

@@ -1,7 +1,8 @@
 --[[
-Turns a skill's milestone and category and the settings into what to draw, using only the style data.
+Turns a skill's milestone and category and the settings into the border and card to draw, using only the style data.
 ]]
 
+local CardStyles = require("src/data/card_styles")
 local Colour = require("src/core/colour")
 local Milestones = require("src/core/milestones")
 local Styles = require("src/data/styles")
@@ -9,6 +10,8 @@ local Styles = require("src/data/styles")
 ---@class GlowPaint
 ---@field colour integer 0xRRGGBBAA
 ---@field strength integer lines
+---@field firstAlpha integer|nil
+---@field lastAlpha integer|nil
 
 ---@class Paint
 ---@field fill FillKind
@@ -18,6 +21,11 @@ local Styles = require("src/data/styles")
 ---@field thickness integer pixels
 ---@field animation AnimationKind|nil nil when the border stays still
 ---@field cycle integer[]|nil 0xRRGGBBAA, colours 1, 2, 3 and 1 again
+---@field card CardPaint|nil nil for Off, or while boosted or drained
+
+---@class CardPaint
+---@field colours integer[] 0xRRGGBBAA, none for no fill, one for a solid fill, two for a gradient
+---@field glow GlowPaint|nil drawn inward from just inside the border
 
 local Paint = {}
 
@@ -34,9 +42,11 @@ local CATEGORY_SOURCES = {
     milestoneColours = "categoryColours",
     milestoneColours2 = "categoryColours2",
     milestoneColours3 = "categoryColours3",
+    cardColours = "categoryCardColours",
+    cardColours2 = "categoryCardColours2",
 }
 
----@param source string a milestone colour setting's name
+---@param source string a milestone or card colour setting's name
 ---@return integer rgb 0xRRGGBB, the category's when colouring by category
 local function savedColour(settings, source, milestone, category)
     if settings.colourBy == BY_CATEGORY then
@@ -83,19 +93,55 @@ end
 ---@param look MilestoneLook
 ---@return FillKind fill
 ---@return ColourRef[] references only colour 1 while cycling
----@return ColourRef|nil glowReference
+---@return ColourRef|nil glowReference nil for the glow's own colour
 local function fillFor(look, cycling)
     if cycling then
         return SOLID, CYCLING_COLOURS, CYCLING_COLOURS[1]
     end
-    return look.fill, look.colours, look.glow and look.glow.colour
+    return look.fill, look.colours
+end
+
+---@param references ColourRef[]
+---@return integer[]
+local function coloursFor(settings, milestone, category, references)
+    local colours = {}
+    for index, reference in ipairs(references) do
+        colours[index] = resolve(settings, milestone, category, reference)
+    end
+    return colours
+end
+
+---@param glow GlowLook|nil
+---@param reference ColourRef|nil nil for the glow's own colour
+---@return GlowPaint|nil
+local function glowFor(settings, milestone, category, glow, reference)
+    return glow
+        and {
+            colour = resolve(settings, milestone, category, reference or glow.colour),
+            strength = glow.strength,
+            firstAlpha = glow.firstAlpha,
+            lastAlpha = glow.lastAlpha,
+        }
+end
+
+---@return CardPaint|nil
+local function cardFor(settings, milestone, category, boostedOrDrained)
+    local look = CardStyles.BY_ID[settings.cardStyle]
+    if look == nil or boostedOrDrained then
+        return nil
+    end
+    return {
+        colours = coloursFor(settings, milestone, category, look.colours),
+        glow = glowFor(settings, milestone, category, look.glow),
+    }
 end
 
 ---@param milestone MilestoneId|nil the highest reached, painted as the highest ticked at or below it
 ---@param settings Settings
 ---@param category CategoryId
+---@param boostedOrDrained boolean|nil
 ---@return Paint|nil paint nil when the skill gets no border
-function Paint.ForMilestone(milestone, settings, category)
+function Paint.ForMilestone(milestone, settings, category, boostedOrDrained)
     milestone = Milestones.Shown(milestone, category, settings.milestonesShown)
     if milestone == nil then
         return nil
@@ -105,21 +151,15 @@ function Paint.ForMilestone(milestone, settings, category)
     local animation = animationFor(style, look, settings, milestone)
     local cycle = cycleFor(settings, milestone, category, animation)
     local fill, references, glowReference = fillFor(look, cycle ~= nil)
-    local colours = {}
-    for index, reference in ipairs(references) do
-        colours[index] = resolve(settings, milestone, category, reference)
-    end
     return {
         fill = fill,
-        colours = colours,
-        glow = look.glow and {
-            colour = resolve(settings, milestone, category, assert(glowReference)),
-            strength = look.glow.strength,
-        },
+        colours = coloursFor(settings, milestone, category, references),
+        glow = glowFor(settings, milestone, category, look.glow, glowReference),
         inset = settings.borderInset,
         thickness = settings.borderThickness,
         animation = animation,
         cycle = cycle,
+        card = cardFor(settings, milestone, category, boostedOrDrained),
     }
 end
 

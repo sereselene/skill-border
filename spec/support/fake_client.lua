@@ -1,5 +1,5 @@
 --[[
-Stand ins for the client's Player, Event, PersistentDB, sprite names and Skills tab, so specs run outside the game.
+Stand ins for the client's Player, Event, PersistentDB, font names and Skills tab, so specs run outside the game.
 ]]
 
 local FakeClient = {}
@@ -50,17 +50,6 @@ function FakeClient.InstallDatabase(records)
     return held
 end
 
----@param idByName table<string, integer> each sprite the client knows, by name
-function FakeClient.InstallSpriteIds(idByName)
-    _G.id = {
-        Sprite = setmetatable(idByName, {
-            __index = function()
-                return -1
-            end,
-        }),
-    }
-end
-
 ---@param fontByName table<string, integer> each font the client has, by name, any other raising as the client might
 function FakeClient.InstallFonts(fontByName)
     _G.id = {
@@ -101,35 +90,16 @@ end
 ---@field size integer[]|nil
 ---@field destroyed boolean
 ---@field number integer its place in the order canvases were made, from 1
----@field unknownReads string[] every field read that a canvas doesn't have, such as a card's spriteID
+---@field unknownReads string[] every field read that a canvas doesn't have, such as a card's xyGlobal
 
 ---@class FakeSkillsTab
 ---@field loaded boolean whether interface 1466 is loaded
 ---@field grid table the tile grid, with its place, size, scroll, visibility and screen position
 ---@field tiles table<integer, table> each tile by dynamic id, three to a row
 ---@field canvases FakeCanvas[] every canvas created, oldest first, each a child of the card layer after the cards
----@field cards table<integer, FakeCard> each card sprite by dynamic id, the same as the tile's
+---@field cards table<integer, table> each card sprite's place and size by dynamic id, the same as the tile's, then each canvas
 ---@field layers table<integer, table> the static layers 2 to 7 in the tab parent, by static id, 7 being the grid
 ---@field moves any[] each MoveToFront in order, a layer as its static id and a canvas as "canvas" and its number
-
----@class FakeCard
----@field spriteID integer
----@field rgba integer
----@field writes table[] every field the plugin wrote, as { field, value }, oldest first
----@field component table what the plugin is given, which records each write
-
----@return FakeCard card set its fields to change it as the game would
-local function newCard()
-    local card = { spriteID = 14833, rgba = 0x000000FF, writes = {} }
-    card.component = setmetatable({}, {
-        __index = card,
-        __newindex = function(_, field, value)
-            table.insert(card.writes, { field, value })
-            card[field == "sprite" and "spriteID" or field] = value
-        end,
-    })
-    return card
-end
 
 local CANVAS_METHODS = {
     SetPos = function(_canvas, _x, _y) end,
@@ -182,7 +152,6 @@ function FakeClient.InstallSkillsTab()
     local function moveToFront(layer)
         table.insert(tab.moves, layer.staticID)
     end
-    local cardComponents = {}
     tab.grid = {
         x = 5,
         y = 30,
@@ -200,16 +169,13 @@ function FakeClient.InstallSkillsTab()
     end
     tab.layers[7] = tab.grid
     for tileId = 0, 28 do
-        tab.tiles[tileId] = {
-            width = 60,
-            height = 27,
-            xyGlobal = { x = 105 + tileId % 3 * 60, y = 130 + tileId // 3 * 27 },
-        }
-        tab.cards[tileId] = newCard()
-        cardComponents[tileId] = tab.cards[tileId].component
+        local position = { x = 105 + tileId % 3 * 60, y = 130 + tileId // 3 * 27 }
+        tab.tiles[tileId] = { width = 60, height = 27, xyGlobal = position }
+        tab.cards[tileId] =
+            { width = 60, height = 27, xyGlobal = { x = position.x, y = position.y } }
     end
     local componentByStaticId = setmetatable({ [1] = {} }, { __index = tab.layers })
-    local childrenByIds = { [2] = { [0] = cardComponents }, [7] = { [0] = tab.tiles } }
+    local childrenByIds = { [2] = { [0] = tab.cards }, [7] = { [0] = tab.tiles } }
     _G.ui = {
         Canvas = "Canvas",
         Interfaces = {
@@ -247,7 +213,7 @@ function FakeClient.InstallSkillsTab()
                 destroyed = false,
             }, { __index = getCanvasField, __newindex = setCanvasField })
             tab.canvases[number] = canvas
-            cardComponents[canvas.dynamicID] = canvas
+            tab.cards[canvas.dynamicID] = canvas
             return canvas
         end,
     }

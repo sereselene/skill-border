@@ -3,7 +3,6 @@ local APP_LAYER = 4
 
 local MODULES = {
     "src/app",
-    "src/core/card_sprite_ids",
     "src/core/choices",
     "src/core/colour",
     "src/core/milestones",
@@ -11,7 +10,7 @@ local MODULES = {
     "src/core/safe",
     "src/core/saved_settings",
     "src/core/skill_xp",
-    "src/data/card_looks",
+    "src/data/card_styles",
     "src/data/setting_definitions",
     "src/data/settings_options",
     "src/data/skills",
@@ -19,7 +18,6 @@ local MODULES = {
     "src/data/xp_table",
     "src/ui/border_animation",
     "src/ui/border_layer",
-    "src/ui/card_backgrounds",
     "src/ui/settings_page",
     "src/ui/skills_tab",
     "src/ui/tile_drawing",

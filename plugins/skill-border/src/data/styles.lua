@@ -4,7 +4,7 @@ Every border style as data: the name players see, and the look at each milestone
 
 ---@alias FillKind "solid"|"gradient"
 ---@alias AnimationKind "pulse"|"flow"|"cycle"
----@alias ColourSource "milestoneColours"|"milestoneColours2"|"milestoneColours3"
+---@alias ColourSource "milestoneColours"|"milestoneColours2"|"milestoneColours3"|"cardColours"|"cardColours2"
 
 ---@class ColourRef
 ---@field from ColourSource|nil nil for a fixed colour
@@ -13,6 +13,8 @@ Every border style as data: the name players see, and the look at each milestone
 ---@class GlowLook
 ---@field colour ColourRef
 ---@field strength integer lines, 1 to 5
+---@field firstAlpha integer|nil 0 to 255, the line beside the border, 153 when nil
+---@field lastAlpha integer|nil 0 to 255, the innermost line, 38 when nil
 
 ---@class MilestoneLook
 ---@field fill FillKind

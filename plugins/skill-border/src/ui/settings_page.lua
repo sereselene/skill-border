@@ -3,7 +3,6 @@ The settings page beside Skill Border in the Plugin Hub: tabs of switches, choic
 ]]
 
 local BorderLayer = require("src/ui/border_layer")
-local CardSpriteIds = require("src/core/card_sprite_ids")
 local Choices = require("src/core/choices")
 local Colour = require("src/core/colour")
 local Safe = require("src/core/safe")
@@ -18,7 +17,6 @@ local COLOUR_WIDTH = 110
 local MOST_COLOURS_AT_FULL_WIDTH = 2
 local NARROW_COLOUR_WIDTH = 90
 local CHOICE_WIDTH = 180
-local CARD_WIDTH = 140
 local DESCRIPTION_COLOUR = Colour.Opaque(0xb8ae9c)
 
 ---@return integer|nil font nil, without an error, when the client doesn't have it
@@ -34,22 +32,8 @@ local DESCRIPTION_FONT = fontNamed("MUSEO_SANS_12PT_REGULAR")
     or fontNamed("MUSEO_SANS_11PT_REGULAR")
     or fontNamed("MUSEO_SANS_13PT_REGULAR")
 
----@class Palette
----@field entries table[] alphabetical
----@field colourById any[]
----@field customId integer
-
----@return Palette
-local function newPalette(choices)
-    local entries, colourById = Choices.Sorted(choices)
-    local customId = assert(Choices.IdFor(colourById, SettingsOptions.CUSTOM_COLOUR))
-    return { entries = entries, colourById = colourById, customId = customId }
-end
-
-local PALETTE_BY_CHOICES = {
-    [SettingsOptions.COLOUR_CHOICES] = newPalette(SettingsOptions.COLOUR_CHOICES),
-    [SettingsOptions.TINT_CHOICES] = newPalette(SettingsOptions.TINT_CHOICES),
-}
+local COLOUR_ENTRIES, COLOUR_BY_ID = Choices.Sorted(SettingsOptions.COLOUR_CHOICES)
+local CUSTOM_ID = assert(Choices.IdFor(COLOUR_BY_ID, SettingsOptions.CUSTOM_COLOUR))
 
 ---@type any|nil a SimpleView
 local view = nil
@@ -137,37 +121,36 @@ local function valueOf(settings, name, entry)
     return value
 end
 
----@param palette Palette
 ---@return integer id the named colour's entry, or Custom's
-local function colourIdFor(palette, rgb)
-    return Choices.IdFor(palette.colourById, rgb) or palette.customId
+local function colourIdFor(rgb)
+    return Choices.IdFor(COLOUR_BY_ID, rgb) or CUSTOM_ID
 end
 
 ---@param host any the page or a section
 ---@param width integer the dropdown's
 ---@return any dropdown
 ---@return any picker
-local function addColourControl(host, settings, setting, entry, palette, width)
+local function addColourControl(host, settings, setting, entry, width)
     local colours = settings[setting]
     local dropdown, picker
     local selecting = false
 
     local function showSavedEntry()
         selecting = true
-        Safe.Call(dropdown.Select, dropdown, colourIdFor(palette, colours[entry]))
+        Safe.Call(dropdown.Select, dropdown, colourIdFor(colours[entry]))
         selecting = false
     end
 
     dropdown = host:AddComboBox({
         inline = true,
         width = width,
-        entries = palette.entries,
-        selectedID = colourIdFor(palette, colours[entry]),
+        entries = COLOUR_ENTRIES,
+        selectedID = colourIdFor(colours[entry]),
         onChange = guarded(function(_, id, _, eventType)
             if selecting or not isSelection(eventType) then
                 return
             end
-            local rgb = palette.colourById[id]
+            local rgb = COLOUR_BY_ID[id]
             if rgb == SettingsOptions.CUSTOM_COLOUR then
                 showSavedEntry()
                 picker:Open()
@@ -230,16 +213,10 @@ local function addColourRow(host, settings, row)
         colourWidth = NARROW_COLOUR_WIDTH
     end
     host:AddText({ text = row.label, width = LABEL_WIDTH })
-    if row.cardSpriteSetting ~= nil then
-        local choices = CardSpriteIds.Known(assert(row.cardSpriteChoices))
-        addChoiceControl(host, settings, row.cardSpriteSetting, choices, entry, CARD_WIDTH)
-    end
-    local palette = PALETTE_BY_CHOICES[row.colourChoices or SettingsOptions.COLOUR_CHOICES]
-    local enabledWhen = row.enabledWhen or {}
     for _, setting in ipairs(row.colourSettings) do
         trackEnabled(
-            enabledWhen[setting],
-            addColourControl(host, settings, setting, entry, palette, colourWidth)
+            row.enabledWhen[setting],
+            addColourControl(host, settings, setting, entry, colourWidth)
         )
     end
 end

@@ -288,4 +288,53 @@ describe("paint", function()
             assert.are.same(before[milestone], Paint.ForMilestone(milestone, settings, "artisan"))
         end
     end)
+
+    it("paints Solid, Ombre and Edge cards from card colours 1 and 2, and none for Off", function()
+        for cardStyle, card in pairs({
+            solid = { colours = { 0x3b4148ff } },
+            ombre = { colours = { 0x3b4148ff, 0x6b737cff } },
+            edge = {
+                colours = {},
+                glow = { colour = 0x6b737cff, strength = 5, firstAlpha = 255, lastAlpha = 64 },
+            },
+        }) do
+            settings.cardStyle = cardStyle
+            assert.are.same(card, Paint.ForMilestone("99", settings, "combat").card)
+        end
+        settings.cardStyle = "off"
+        assert.is_nil(Paint.ForMilestone("99", settings, "combat").card)
+    end)
+
+    it("paints no card for a boosted or drained skill, keeping its border", function()
+        settings.cardStyle = "solid"
+        local paint = assert(Paint.ForMilestone("120", settings, "combat", true))
+        assert.is_nil(paint.card)
+        assert.are.same({ 0xd4a93cff }, paint.colours)
+        assert.is_nil(Paint.ForMilestone(nil, settings, "combat", false))
+    end)
+
+    it("paints the card of the milestone a skill falls back to", function()
+        settings.cardStyle = "ombre"
+        settings.milestonesShown["200m"] = false
+        assert.are.same(
+            { colours = { 0x36234fff, 0x6b4aa0ff } },
+            Paint.ForMilestone("200m", settings, "elite").card
+        )
+    end)
+
+    it("paints card colours 1 and 2 by the skill category when colouring by category", function()
+        settings.cardStyle = "ombre"
+        settings.colourBy = "category"
+        settings.cardColours["99"] = 0x123456
+        assert.are.same(
+            { colours = { 0x511a1aff, 0x943030ff } },
+            Paint.ForMilestone("99", settings, "combat").card
+        )
+        settings.cardStyle = "edge"
+        settings.categoryCardColours2.gathering = 0x654321
+        assert.are.same(
+            { colour = 0x654321ff, strength = 5, firstAlpha = 255, lastAlpha = 64 },
+            Paint.ForMilestone("99", settings, "gathering").card.glow
+        )
+    end)
 end)

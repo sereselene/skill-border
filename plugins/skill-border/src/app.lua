@@ -1,10 +1,8 @@
 --[[
-Wires Skill Border together: the settings, each skill's milestone, the borders, the card backgrounds and the settings page.
+Wires Skill Border together: the settings, each skill's milestone, the borders and cards, and the settings page.
 ]]
 
 local BorderLayer = require("src/ui/border_layer")
-local CardBackgrounds = require("src/ui/card_backgrounds")
-local CardSpriteIds = require("src/core/card_sprite_ids")
 local Milestones = require("src/core/milestones")
 local Safe = require("src/core/safe")
 local SavedSettings = require("src/core/saved_settings")
@@ -51,7 +49,6 @@ local function onLogic()
     end
     state.playerAvailable = available
     BorderLayer.Update(state.milestoneBySkillId, state.settings)
-    CardBackgrounds.Update(state.milestoneBySkillId, state.settings)
     SettingsPage.Update()
 end
 
@@ -81,7 +78,6 @@ end
 
 function App.Setup()
     resetState()
-    CardSpriteIds.Load()
     state.settings = SavedSettings.Load()
     onLogic()
     for eventName, handler in pairs(HANDLERS) do
@@ -94,7 +90,6 @@ function App.Shutdown()
         Safe.Call(unsubscribe, eventName)
     end
     BorderLayer.Remove()
-    CardBackgrounds.Remove()
     SettingsPage.Close()
     resetState()
 end

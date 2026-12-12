@@ -1,6 +1,4 @@
 local BorderLayer = require("src/ui/border_layer")
-local CardSpriteIds = require("src/core/card_sprite_ids")
-local Choices = require("src/core/choices")
 local FakeClient = require("spec/support/fake_client")
 local Find = require("spec/support/settings_page_find")
 local SavedSettings = require("src/core/saved_settings")
@@ -120,8 +118,6 @@ describe("settings page", function()
         held =
             FakeClient.InstallDatabase({ skill_border_milestone_colour_120 = { value = 0x123abc } })
         settings = SavedSettings.Load()
-        FakeClient.InstallSpriteIds({ STATS_BACKGROUND_MEMBERS_BUTTON_0 = 16606 })
-        CardSpriteIds.Load()
         views = FakeClient.InstallSettingsView()
         spy.on(BorderLayer, "MarkChanged")
         SettingsPage.Open({ width = 400, height = 300 }, settings)
@@ -172,7 +168,7 @@ describe("settings page", function()
     local BUILT = {
         { 2, 0, 1, 0, {}, 0 },
         { 17, 15, 1, 0, {}, 1 },
-        { 10, 5, 1, 0, {}, 0 },
+        { 11, 10, 0, 0, {}, 0 },
     }
 
     it("builds one row of tabs at the top, with no intro line and no tabs inside tabs", function()
@@ -488,11 +484,11 @@ describe("settings page", function()
         assert.spy(BorderLayer.MarkChanged).was_called(3)
     end)
 
-    it("labels 150 as 150 and Level 150, with no Invention", function()
+    it("labels 150 as 150, with no Invention", function()
         assert.are.equal("150", under("Borders", "Show borders at").checkboxes.choices[4].text)
         assert.are.same({ text = "150", width = 100 }, under("Style", "150").label)
         assert.are.equal("150", under("Style", "Animate at").checkboxes.choices[4].text)
-        assert.are.same({ text = "Level 150", width = 100 }, under("Cards", "Level 150").label)
+        assert.are.same({ text = "150", width = 100 }, under("Cards", "150").label)
     end)
 
     it("fits three colours a milestone on one line with narrower dropdowns", function()
@@ -502,14 +498,14 @@ describe("settings page", function()
             under("Borders", "Thickness").label,
             under("Style", "Colour by").label,
             row99.label,
-            under("Cards", "Level 150").label,
+            under("Cards", "150").label,
         }) do
             assert.are.equal(under("Style", "Style").label.width, label.width)
         end
         for column = 1, 3 do
             assert.are.equal(90, row99.dropdowns[column].options.width)
         end
-        assert.are.equal(110, under("Cards", "Level 99").dropdowns[2].options.width)
+        assert.are.equal(110, under("Cards", "99").dropdowns[2].options.width)
     end)
 
     it("describes the saved Style and Animation, changing it live with no rebuild", function()
@@ -754,35 +750,75 @@ describe("settings page", function()
         end
     end)
 
-    it("saves the card switch, a card sprite and a tint under their own keys", function()
-        local row99, row200m = under("Cards", "Level 99"), under("Cards", "200m XP")
-        tick(under("Cards").checkboxes, "Show card backgrounds", true)
-        pick(row99.dropdowns[1], "Gold")
-        assert.are.equal("None", shown(row99.dropdowns[2]))
-        pick(row200m.dropdowns[2], "Gold")
-        assert.are.same({ value = 1 }, held.skill_border_card_backgrounds)
-        assert.are.same(
-            { value = "STATS_BACKGROUND_MEMBERS_BUTTON_0" },
-            held.skill_border_card_sprite_99
-        )
-        assert.are.same({ value = 0xd4a93c }, held.skill_border_card_tint_200m)
-        assert.are.equal(0xd4a93cff, row200m.pickers[1].value)
-        pick(row200m.dropdowns[2], "None")
-        assert.are.same({ value = 0x000000 }, held.skill_border_card_tint_200m)
-        assert.are.equal(0x000000ff, row200m.pickers[1].value)
-        assert.is_true(settings.cardBackgrounds)
-        assert.spy(BorderLayer.MarkChanged).was_called(4)
+    it("lays out Cards as Card style, the boosted line, then two colours a milestone", function()
+        local cards = tab("Cards")
+        local cardStyle = under("Cards", "Card style")
+        assert.are.same({}, cards.titles)
+        assert.are.same({
+            "Card style",
+            "The game's own card.",
+            "A boosted or drained skill always shows the game's own card.",
+            "99",
+            "110",
+            "120",
+            "150",
+            "200m XP",
+        }, firstTexts(cards, #cards.texts))
+        assert.are.same({ "Edge", "Off", "Ombre", "Solid" }, labels(cardStyle.dropdowns[1]))
+        assert.are.equal("Off", shown(cardStyle.dropdowns[1]))
+        assert.are.equal(under("Style", "Style").label.width, cardStyle.label.width)
+        for _, label in ipairs(MILESTONE_ROWS) do
+            local row = under("Cards", label)
+            assert.are.equal(under("Style", "Style").label.width, row.label.width)
+            assert.are.equal(2, #row.pickers)
+        end
+        assert.are.equal(10, #cards.pickers)
     end)
 
-    it("lists only the card sprites the client knows, and None only on the tint rows", function()
-        local row99 = under("Cards", "Level 99")
-        assert.are.same({ "Game default", "Gold" }, labels(row99.dropdowns[1]))
-        for _, host in ipairs({ tab("Borders"), tab("Style") }) do
-            for _, dropdown in ipairs(host.dropdowns) do
-                assert.is_nil(Choices.IdFor(labels(dropdown), "None"))
+    it("saves the card style and both card colours under their own keys", function()
+        pick(under("Cards", "Card style").dropdowns[1], "Ombre")
+        pick(under("Cards", "99").dropdowns[1], "Gold")
+        pick(under("Cards", "200m XP").dropdowns[2], "Gold")
+        assert.are.same({ value = "ombre" }, held.skill_border_card_style)
+        assert.are.same({ value = 0xd4a93c }, held.skill_border_card_colour_99)
+        assert.are.same({ value = 0xd4a93c }, held.skill_border_card_colour_2_200m)
+        assert.spy(BorderLayer.MarkChanged).was_called(3)
+    end)
+
+    ---@param colour1 boolean whether card colour 1 should be enabled
+    ---@param colour2 boolean whether card colour 2 should be enabled
+    local function assertCardColoursEnabled(colour1, colour2)
+        local enabled = { colour1, colour2 }
+        for _, label in ipairs(settings.colourBy == "category" and CATEGORY_ROWS or MILESTONE_ROWS) do
+            local row = under("Cards", label)
+            for column = 1, 2 do
+                assert.are.equal(not enabled[column], row.dropdowns[column].disabled)
+                assert.are.equal(not enabled[column], row.pickers[column].disabled)
             end
         end
-        assert.is_not_nil(Choices.IdFor(labels(row99.dropdowns[2]), "None"))
+    end
+
+    it("enables card colour 1 unless Off and colour 2 for Ombre and Edge, live", function()
+        assertCardColoursEnabled(false, false)
+        for _, case in ipairs({
+            { "Solid", true, false, "One flat colour." },
+            { "Ombre", true, true, "A smooth blend of two colours." },
+            { "Edge", true, true, "The game's card, glowing in from its edges." },
+            { "Off", false, false, "The game's own card." },
+        }) do
+            pick(under("Cards", "Card style").dropdowns[1], case[1])
+            assertCardColoursEnabled(case[2], case[3])
+            assert.are.equal(case[4], under("Cards", "Card style").description.object.content)
+        end
+        assert.are.equal(1, #views)
+        settings.colourBy, settings.cardStyle = "category", "edge"
+        SettingsPage.Open({ width = 400, height = 300 }, settings)
+        assert.are.same({ text = "Combat", width = 100 }, under("Cards", "Combat").label)
+        assertCardColoursEnabled(true, true)
+        pick(under("Cards", "Card style").dropdowns[1], "Solid")
+        assertCardColoursEnabled(true, false)
+        pick(under("Cards", "Combat").dropdowns[2], "Gold")
+        assert.are.same({ value = 0xd4a93c }, held.skill_border_category_card_colour_2_combat)
     end)
 
     it("destroys the old page when opened again, and the page on close", function()

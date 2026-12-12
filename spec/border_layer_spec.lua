@@ -6,6 +6,7 @@ describe("border layer", function()
     local tab
     local settings
     local milestones
+    local player
 
     ---@return table canvas the newest main canvas
     local function mainCanvas()
@@ -84,6 +85,7 @@ describe("border layer", function()
     end
 
     before_each(function()
+        player = FakeClient.InstallPlayer({}, true)
         FakeClient.InstallDatabase()
         settings = SavedSettings.Load()
         animateAt({})
@@ -634,5 +636,159 @@ describe("border layer", function()
                 assert.is_true(rectangle[1] >= 60)
             end
         end
+    end)
+
+    ---@param count integer how many rectangles the cards drew
+    ---@return table[] cards the main canvas's first count rectangles, sorted by place
+    ---@return table[] borders the rest, sorted by place
+    local function cardsThenBorders(count)
+        local drawn = mainCanvas().rectangles
+        return byPlace({ table.unpack(drawn, 1, count) }),
+            byPlace({ table.unpack(drawn, count + 1) })
+    end
+
+    local SOLID_CARDS = { { 0, 0, 60, 27, 0x3b4148ff }, { 120, 0, 60, 27, 0x13345aff } }
+
+    it("draws Solid cards in card colour 1 on the main canvas before any border", function()
+        settings.cardStyle = "solid"
+        BorderLayer.Update(milestones, settings)
+        local cards, borders = cardsThenBorders(2)
+        assert.are.same(SOLID_CARDS, cards)
+        assert.are.same(
+            strips({ { 0, 0, 60, 27, 1, 0xa7b0baff }, { 120, 0, 60, 27, 1, 0x3c8de0ff } }),
+            borders
+        )
+    end)
+
+    it("draws Ombre cards as one gradient from card colour 1 to 2", function()
+        settings.cardStyle = "ombre"
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({
+            { 0, 0, 60, 27, 0x3b4148ff, 0x6b737cff },
+            { 120, 0, 60, 27, 0x13345aff, 0x2a65a8ff },
+        }, gradients())
+        assert.are.equal(8, #rectangles())
+    end)
+
+    it("draws Edge as five lines of card colour 2 fading in from inside the border", function()
+        settings.cardStyle = "edge"
+        milestones = { [0] = "99" }
+        BorderLayer.Update(milestones, settings)
+        local cards, borders = cardsThenBorders(20)
+        assert.are.same(
+            strips({
+                { 1, 1, 58, 25, 1, 0x6b737cff },
+                { 2, 2, 56, 23, 1, 0x6b737ccf },
+                { 3, 3, 54, 21, 1, 0x6b737ca0 },
+                { 4, 4, 52, 19, 1, 0x6b737c70 },
+                { 5, 5, 50, 17, 1, 0x6b737c40 },
+            }),
+            cards
+        )
+        assert.are.same(strips({ { 0, 0, 60, 27, 1, 0xa7b0baff } }), borders)
+    end)
+
+    it("starts Edge 7 pixels in inside Glow at 150, Thickness 2 and Inset 1", function()
+        settings.cardStyle = "edge"
+        settings.style = "glow"
+        settings.borderThickness = 2
+        settings.borderInset = 1
+        milestones = { [26] = "150" }
+        BorderLayer.Update(milestones, settings)
+        local cards, borders = cardsThenBorders(20)
+        assert.are.same(
+            strips({
+                { 127, 223, 46, 13, 1, 0x6b4aa0ff },
+                { 128, 224, 44, 11, 1, 0x6b4aa0cf },
+                { 129, 225, 42, 9, 1, 0x6b4aa0a0 },
+                { 130, 226, 40, 7, 1, 0x6b4aa070 },
+                { 131, 227, 38, 5, 1, 0x6b4aa040 },
+            }),
+            cards
+        )
+        assert.are.same(
+            strips({
+                { 121, 217, 58, 25, 2, 0x9b6bd6ff },
+                { 123, 219, 54, 21, 1, 0x9b6bd699 },
+                { 124, 220, 52, 19, 1, 0x9b6bd673 },
+                { 125, 221, 50, 17, 1, 0x9b6bd64c },
+                { 126, 222, 48, 15, 1, 0x9b6bd626 },
+            }),
+            borders
+        )
+    end)
+
+    it("starts Edge 4 pixels in inside Mastery's 200m glow", function()
+        settings.cardStyle = "edge"
+        settings.style = "mastery"
+        milestones = { [0] = "200m" }
+        BorderLayer.Update(milestones, settings)
+        assert.are.same(
+            strips({
+                { 4, 4, 52, 19, 1, 0x2a65a8ff },
+                { 5, 5, 50, 17, 1, 0x2a65a8cf },
+                { 6, 6, 48, 15, 1, 0x2a65a8a0 },
+                { 7, 7, 46, 13, 1, 0x2a65a870 },
+                { 8, 8, 44, 11, 1, 0x2a65a840 },
+            }),
+            (cardsThenBorders(20))
+        )
+    end)
+
+    it("draws a card in the card sprite's own bounds, and none when they can't be read", function()
+        settings.cardStyle = "solid"
+        milestones = { [0] = "99" }
+        tab.cards[0] = { width = 50, height = 20, xyGlobal = { x = 110, y = 133 } }
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({ 5, 3, 50, 20, 0x3b4148ff }, mainCanvas().rectangles[1])
+        tab.cards[0] = nil
+        BorderLayer.MarkChanged()
+        tick(1)
+        assert.are.same(strips({ { 0, 0, 60, 27, 1, 0xa7b0baff } }), rectangles())
+        for _, canvas in ipairs(tab.canvases) do
+            assert.are.same({}, canvas.unknownReads)
+        end
+    end)
+
+    it("keeps cards on the main canvas, never on the animation canvas", function()
+        settings.cardStyle = "solid"
+        settings.style = "mastery"
+        settings.animation = "colourPulse"
+        animateAt(EVERY_MILESTONE)
+        tick(2)
+        assert.are.same(SOLID_CARDS, rectangles())
+        assert.is_true(#animationCanvas().rectangles > 0)
+        for _, rectangle in ipairs(animationCanvas().rectangles) do
+            assert.are_not.equal(27, rectangle[4])
+        end
+    end)
+
+    it("draws the game's card for a skill within 25 ticks of a boost, and back after", function()
+        settings.cardStyle = "solid"
+        BorderLayer.Update(milestones, settings)
+        local redraws = draws()
+        player.boostBySkillId[0] = 2
+        tick(23)
+        assert.are.equal(redraws, draws())
+        tick(1)
+        assert.are.same({ SOLID_CARDS[2] }, (cardsThenBorders(1)))
+        assert.are.equal(1 + 8, #mainCanvas().rectangles)
+        player.boostBySkillId[0] = -3
+        tick(25)
+        assert.are.equal(redraws + 1, draws())
+        player.boostBySkillId[0] = nil
+        tick(25)
+        assert.are.same(SOLID_CARDS, (cardsThenBorders(2)))
+    end)
+
+    it("brings both canvases back to the front every 25 ticks, only while shown", function()
+        BorderLayer.Update(milestones, settings)
+        tick(23)
+        assert.are.same({ "canvas 1", "canvas 2" }, tab.moves)
+        tick(1)
+        assert.are.same({ "canvas 1", "canvas 2", "canvas 1", "canvas 2" }, tab.moves)
+        tab.grid.visibleGlobal = false
+        tick(50)
+        assert.are.equal(4, #tab.moves)
     end)
 end)

@@ -2,7 +2,6 @@
 Every setting: the key it's saved under, the values it accepts and its starting value.
 ]]
 
-local CardLooks = require("src/data/card_looks")
 local Styles = require("src/data/styles")
 local XpTable = require("src/data/xp_table")
 
@@ -29,11 +28,6 @@ end
 
 local animatedByDefault = forEveryMilestone(false)
 animatedByDefault["200m"] = true
-
-local cardSpriteValues = {}
-for _, choice in ipairs(CardLooks.SPRITE_CHOICES) do
-    cardSpriteValues[choice.value] = true
-end
 
 ---@type table<string, SettingDefinition> by name in Settings
 SettingDefinitions.SETTINGS = {
@@ -145,21 +139,55 @@ SettingDefinitions.SETTINGS = {
         kind = "switch",
         default = animatedByDefault,
     },
-    cardBackgrounds = {
-        key = "card_backgrounds",
-        kind = "switch",
-        default = false,
-    },
-    cardSprites = {
-        key = "card_sprite",
+    cardStyle = {
+        key = "card_style",
         kind = "choice",
-        choices = cardSpriteValues,
-        default = forEveryMilestone(CardLooks.GAME_SPRITE),
+        choices = { off = true, solid = true, ombre = true, edge = true },
+        default = "off",
     },
-    cardTints = {
-        key = "card_tint",
+    cardColours = {
+        key = "card_colour",
         kind = "colour",
-        default = forEveryMilestone(CardLooks.NO_TINT),
+        default = {
+            ["99"] = 0x3b4148,
+            ["110"] = 0x4a2b14,
+            ["120"] = 0x4d3d12,
+            ["150"] = 0x36234f,
+            ["200m"] = 0x13345a,
+        },
+    },
+    cardColours2 = {
+        key = "card_colour_2",
+        kind = "colour",
+        default = {
+            ["99"] = 0x6b737c,
+            ["110"] = 0x8a5228,
+            ["120"] = 0x8f7122,
+            ["150"] = 0x6b4aa0,
+            ["200m"] = 0x2a65a8,
+        },
+    },
+    categoryCardColours = {
+        key = "category_card_colour",
+        kind = "colour",
+        default = {
+            combat = 0x511a1a,
+            gathering = 0x214621,
+            artisan = 0x4d3d12,
+            support = 0x13345a,
+            elite = 0x36234f,
+        },
+    },
+    categoryCardColours2 = {
+        key = "category_card_colour_2",
+        kind = "colour",
+        default = {
+            combat = 0x943030,
+            gathering = 0x3d803d,
+            artisan = 0x8f7122,
+            support = 0x2a65a8,
+            elite = 0x6b4aa0,
+        },
     },
 }
 

@@ -2,7 +2,6 @@
 What the settings page shows: its tabs, their sections and rows, the named colours and the choices.
 ]]
 
-local CardLooks = require("src/data/card_looks")
 local Styles = require("src/data/styles")
 local XpTable = require("src/data/xp_table")
 
@@ -18,11 +17,8 @@ local XpTable = require("src/data/xp_table")
 ---@field kind "colour"
 ---@field label string
 ---@field entry string a milestone or a category
----@field cardSpriteSetting string|nil shown as a dropdown before the colours
----@field cardSpriteChoices Choice[]|nil before dropping any the client doesn't know
 ---@field colourSettings string[] left to right
----@field colourChoices Choice[]|nil nil for COLOUR_CHOICES
----@field enabledWhen table<string, SettingCondition[]>|nil by colour setting, enabled when any holds, other settings always
+---@field enabledWhen table<string, SettingCondition[]> by colour setting, enabled when any holds, other settings always
 
 ---@class ChoiceRow
 ---@field kind "choice"|"radio" radio buttons sit on one line in data order
@@ -75,20 +71,9 @@ SettingsOptions.COLOUR_CHOICES = {
     { label = "Custom", value = SettingsOptions.CUSTOM_COLOUR },
 }
 
----@type Choice[]
-SettingsOptions.TINT_CHOICES =
-    { { label = "None", value = CardLooks.NO_TINT }, table.unpack(SettingsOptions.COLOUR_CHOICES) }
-
-local LEVEL_LABEL = "Level %s"
-
 ---@return TextRow
 local function textRow(label)
     return { kind = "text", label = label }
-end
-
----@return ColourRow
-local function colourRow(label, entry, colourSettings)
-    return { kind = "colour", label = label, entry = entry, colourSettings = colourSettings }
 end
 
 ---@return ChoiceRow
@@ -106,44 +91,29 @@ local PULSE_ON = { setting = "animation", value = "colourPulse" }
 local OMBRE_ON = { setting = "style", value = "ombre" }
 local MASTERY_ON = { setting = "style", value = "mastery" }
 
+local CARD_SOLID = { setting = "cardStyle", value = "solid" }
+local CARD_OMBRE = { setting = "cardStyle", value = "ombre" }
+local CARD_EDGE = { setting = "cardStyle", value = "edge" }
+
 local COLOUR_2_WHEN = { OMBRE_ON, MASTERY_ON, PULSE_ON }
 local COLOUR_3_WHEN = { MASTERY_ON, PULSE_ON }
+local CARD_COLOUR_WHEN = { CARD_SOLID, CARD_OMBRE, CARD_EDGE }
+local CARD_COLOUR_2_WHEN = { CARD_OMBRE, CARD_EDGE }
 local COLOURS_ENABLED_WHEN = {
     milestoneColours2 = COLOUR_2_WHEN,
     milestoneColours3 = COLOUR_3_WHEN,
     categoryColours2 = COLOUR_2_WHEN,
     categoryColours3 = COLOUR_3_WHEN,
+    cardColours = CARD_COLOUR_WHEN,
+    cardColours2 = CARD_COLOUR_2_WHEN,
+    categoryCardColours = CARD_COLOUR_WHEN,
+    categoryCardColours2 = CARD_COLOUR_2_WHEN,
 }
 
 ---@type Switch[]
 local milestoneSwitches = {}
----@type SettingsRow[]
-local milestoneRows = {}
----@type SettingsRow[]
-local cardRows = {
-    {
-        kind = "switches",
-        setting = "cardBackgrounds",
-        switches = { { label = "Show card backgrounds" } },
-    },
-    textRow("A boosted or drained skill always shows the game's own card."),
-}
 for _, row in ipairs(XpTable.MILESTONES) do
-    local milestone = row.milestone
-    local label = tonumber(milestone) and string.format(LEVEL_LABEL, row.label) or row.label
-    table.insert(milestoneSwitches, { label = row.label, entry = milestone })
-    local milestoneRow = colourRow(
-        row.label,
-        milestone,
-        { "milestoneColours", "milestoneColours2", "milestoneColours3" }
-    )
-    milestoneRow.enabledWhen = COLOURS_ENABLED_WHEN
-    table.insert(milestoneRows, milestoneRow)
-    local cardRow = colourRow(label, milestone, { "cardTints" })
-    cardRow.cardSpriteSetting = "cardSprites"
-    cardRow.cardSpriteChoices = CardLooks.SPRITE_CHOICES
-    cardRow.colourChoices = SettingsOptions.TINT_CHOICES
-    table.insert(cardRows, cardRow)
+    table.insert(milestoneSwitches, { label = row.label, entry = row.milestone })
 end
 
 local CATEGORY_LABELS = {
@@ -154,16 +124,33 @@ local CATEGORY_LABELS = {
     { category = "elite", label = "Elite" },
 }
 
----@type SettingsRow[]
-local categoryRows = {}
-for _, entry in ipairs(CATEGORY_LABELS) do
-    local categoryRow = colourRow(
-        entry.label,
-        entry.category,
-        { "categoryColours", "categoryColours2", "categoryColours3" }
-    )
-    categoryRow.enabledWhen = COLOURS_ENABLED_WHEN
-    table.insert(categoryRows, categoryRow)
+---@return ColourRow
+local function colourRow(label, entry, colourSettings)
+    return {
+        kind = "colour",
+        label = label,
+        entry = entry,
+        colourSettings = colourSettings,
+        enabledWhen = COLOURS_ENABLED_WHEN,
+    }
+end
+
+---@param milestoneSettings string[]
+---@param categorySettings string[]
+---@return SettingsSection milestones shown when colouring by milestone
+---@return SettingsSection categories shown when colouring by category
+local function colourSections(milestoneSettings, categorySettings)
+    local milestoneRows, categoryRows = {}, {}
+    for _, row in ipairs(XpTable.MILESTONES) do
+        table.insert(milestoneRows, colourRow(row.label, row.milestone, milestoneSettings))
+    end
+    for _, row in ipairs(CATEGORY_LABELS) do
+        table.insert(categoryRows, colourRow(row.label, row.category, categorySettings))
+    end
+    return { shownWhen = { setting = "colourBy", value = "milestone" }, rows = milestoneRows }, {
+        shownWhen = { setting = "colourBy", value = "category" },
+        rows = categoryRows,
+    }
 end
 
 ---@type Choice[]
@@ -248,11 +235,37 @@ SettingsOptions.TABS = {
                     },
                 },
             },
-            { shownWhen = { setting = "colourBy", value = "milestone" }, rows = milestoneRows },
-            { shownWhen = { setting = "colourBy", value = "category" }, rows = categoryRows },
+            colourSections(
+                { "milestoneColours", "milestoneColours2", "milestoneColours3" },
+                { "categoryColours", "categoryColours2", "categoryColours3" }
+            ),
         },
     },
-    { label = "Cards", sections = { { rows = cardRows } } },
+    {
+        label = "Cards",
+        sections = {
+            {
+                rows = {
+                    choiceRow("Card style", "cardStyle", {
+                        { label = "Off", value = "off" },
+                        { label = "Solid", value = CARD_SOLID.value },
+                        { label = "Ombre", value = CARD_OMBRE.value },
+                        { label = "Edge", value = CARD_EDGE.value },
+                    }, {
+                        off = "The game's own card.",
+                        solid = "One flat colour.",
+                        ombre = "A smooth blend of two colours.",
+                        edge = "The game's card, glowing in from its edges.",
+                    }),
+                    textRow("A boosted or drained skill always shows the game's own card."),
+                },
+            },
+            colourSections(
+                { "cardColours", "cardColours2" },
+                { "categoryCardColours", "categoryCardColours2" }
+            ),
+        },
+    },
 }
 
 return SettingsOptions

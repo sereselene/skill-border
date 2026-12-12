@@ -23,9 +23,11 @@ local Whole = require("src/core/whole")
 ---@field borderThickness integer pixels
 ---@field animation AnimationChoice
 ---@field milestonesAnimated table<MilestoneId, boolean>
----@field cardBackgrounds boolean
----@field cardSprites table<MilestoneId, string> a sprite's name in the game, or "game" for the game's own
----@field cardTints table<MilestoneId, integer> 0xRRGGBB, 0x000000 for none
+---@field cardStyle CardStyleId
+---@field cardColours table<MilestoneId, integer> 0xRRGGBB
+---@field cardColours2 table<MilestoneId, integer> 0xRRGGBB
+---@field categoryCardColours table<CategoryId, integer> 0xRRGGBB, used in place of the card colours by category
+---@field categoryCardColours2 table<CategoryId, integer> 0xRRGGBB
 
 local SavedSettings = {}
 
