@@ -16,6 +16,7 @@ local Styles = require("src/data/styles")
 ---@field inset integer pixels between the tile's edge and the border
 ---@field thickness integer pixels, from the border's outer edge inward
 ---@field animation AnimationKind|nil how the border moves, nil when it stays still
+---@field cycle integer[]|nil packed 0xRRGGBBAA, a colour cycle's milestone colour, A, B and the milestone colour again
 
 local Paint = {}
 
@@ -23,7 +24,12 @@ local EVERY_MILESTONE = "everyMilestone"
 local ONLY_200M = "milestone200m"
 local MILESTONE_200M = "200m"
 local FLOW = "flow"
+local CYCLE = "cycle"
+local COLOUR_CYCLE = "colourCycle"
+local SOLID = "solid"
 local GRADIENT = "gradient"
+local CYCLE_SOURCES = { "milestoneColours", "cycleColoursA", "cycleColoursB", "milestoneColours" }
+local CYCLING_COLOURS = { { from = "milestoneColours" } }
 
 ---@param settings Settings
 ---@param milestone MilestoneId
@@ -44,16 +50,49 @@ end
 
 ---@param style Style
 ---@param look MilestoneLook
----@param setting string the animation setting
+---@param settings Settings
 ---@param milestone MilestoneId
----@return AnimationKind|nil animation the style's animation when the setting lets this milestone move, never a flow on a solid border
-local function animationFor(style, look, setting, milestone)
+---@return AnimationKind|nil animation nil unless the animation setting lets this milestone move, then a cycle for the colour cycle effect, otherwise the style's own, never a flow on a solid border
+local function animationFor(style, look, settings, milestone)
+    local setting = settings.animation
     local moves = setting == EVERY_MILESTONE
         or (setting == ONLY_200M and milestone == MILESTONE_200M)
-    if not moves or (style.animation == FLOW and look.fill ~= GRADIENT) then
+    if not moves then
+        return nil
+    end
+    if settings.effect == COLOUR_CYCLE then
+        return CYCLE
+    end
+    if style.animation == FLOW and look.fill ~= GRADIENT then
         return nil
     end
     return style.animation
+end
+
+---@param settings Settings
+---@param milestone MilestoneId
+---@param animation AnimationKind|nil
+---@return integer[]|nil cycle packed, the milestone colour, A, B and the milestone colour again, nil unless cycling
+local function cycleFor(settings, milestone, animation)
+    if animation ~= CYCLE then
+        return nil
+    end
+    local cycle = {}
+    for index, source in ipairs(CYCLE_SOURCES) do
+        cycle[index] = Colour.Opaque(settings[source][milestone])
+    end
+    return cycle
+end
+
+---@param look MilestoneLook
+---@param cycling boolean
+---@return FillKind fill
+---@return ColourRef[] references the border's colours, only the milestone colour while cycling
+local function fillFor(look, cycling)
+    if cycling then
+        return SOLID, CYCLING_COLOURS
+    end
+    return look.fill, look.colours
 end
 
 ---@param milestone MilestoneId|nil the highest milestone the skill has reached
@@ -66,12 +105,15 @@ function Paint.ForMilestone(milestone, settings, category)
     end
     local style = Styles.BY_ID[settings.style]
     local look = style.milestones[milestone]
+    local animation = animationFor(style, look, settings, milestone)
+    local cycle = cycleFor(settings, milestone, animation)
+    local fill, references = fillFor(look, cycle ~= nil)
     local colours = {}
-    for index, reference in ipairs(look.colours) do
+    for index, reference in ipairs(references) do
         colours[index] = resolve(settings, milestone, category, reference)
     end
     return {
-        fill = look.fill,
+        fill = fill,
         colours = colours,
         glow = look.glow and {
             colour = resolve(settings, milestone, category, look.glow.colour),
@@ -79,7 +121,8 @@ function Paint.ForMilestone(milestone, settings, category)
         },
         inset = settings.borderInset,
         thickness = settings.borderThickness,
-        animation = animationFor(style, look, settings.animation, milestone),
+        animation = animation,
+        cycle = cycle,
     }
 end
 

@@ -528,6 +528,58 @@ describe("border layer", function()
         assert.are.equal(0x112233ff, edge[#edge // 2][6])
     end)
 
+    it(
+        "cycles the border and its glow lines through the milestone colour, A and B every 200 ticks",
+        function()
+            settings.style = "glow"
+            settings.effect = "colourCycle"
+            settings.animation = "milestone200m"
+            settings.milestoneColours["200m"] = 0x102030
+            settings.cycleColoursA["200m"] = 0x204060
+            settings.cycleColoursB["200m"] = 0x203040
+            local canvas = animationCanvas
+            local function colourAt(ticks)
+                tick(ticks)
+                local drawn = rectangles(canvas())
+                local rgb = drawn[1][5] >> 8
+                for _, rectangle in ipairs(drawn) do
+                    assert.are.equal(rgb, rectangle[5] >> 8)
+                end
+                assert.are.equal(4 * 6, #drawn)
+                return rgb
+            end
+            assert.are.equal(0x102030, colourAt(1))
+            assert.are.equal(0x204060, colourAt(67))
+            assert.are.equal(0x203850, colourAt(33))
+            assert.are.equal(0x203040, colourAt(34))
+            assert.are.equal(0x102030, colourAt(66))
+            settings.cycleColoursA["200m"] = 0x406080
+            BorderLayer.MarkChanged()
+            assert.are.equal(0x102030, colourAt(1))
+            assert.are.equal(0x406080, colourAt(67))
+        end
+    )
+
+    it("draws a gradient style in one colour while it cycles", function()
+        settings.effect = "colourCycle"
+        settings.animation = "everyMilestone"
+        for _, style in ipairs({ "ombre", "category" }) do
+            settings.style = style
+            BorderLayer.MarkChanged()
+            tick(2)
+            assert.are.same({}, animationCanvas().gradients)
+            assert.are.same({}, mainCanvas().gradients)
+            assert.are.same({}, rectangles())
+            local firstByTile = {}
+            for _, rectangle in ipairs(rectangles(animationCanvas())) do
+                local tile = rectangle[1] < 60 and 1 or 2
+                firstByTile[tile] = firstByTile[tile] or rectangle[5] >> 8
+                assert.are.equal(firstByTile[tile], rectangle[5] >> 8)
+            end
+            assert.are.equal(2, #firstByTile)
+        end
+    end)
+
     it("does no animation work when nothing animates, or while the tab is hidden", function()
         BorderLayer.Update(milestones, settings)
         local canvas = animationCanvas()

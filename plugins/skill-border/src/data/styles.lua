@@ -3,7 +3,7 @@ Every border style as data: the name players see, and the look at each milestone
 ]]
 
 ---@alias FillKind "solid"|"gradient"
----@alias AnimationKind "pulse"|"flow"
+---@alias AnimationKind "pulse"|"flow"|"cycle"
 ---@alias ColourSource "milestoneColours"|"ombreStartColours"|"ombreEndColours"|"categoryColours"
 
 ---@class ColourRef

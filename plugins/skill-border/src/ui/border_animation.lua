@@ -1,5 +1,5 @@
 --[[
-Animates the borders on the animation canvas each Logic tick: a pulse fades the whole canvas, and a flow redraws its tiles with the gradient moved along.
+Animates the borders on the animation canvas each Logic tick: a pulse fades the whole canvas, a flow redraws its tiles with the gradient moved along, and a cycle redraws them in the next colour.
 ]]
 
 local Colour = require("src/core/colour")
@@ -9,10 +9,12 @@ local BorderAnimation = {}
 
 local PULSE = "pulse"
 local FLOW = "flow"
+local CYCLE = "cycle"
 local PULSE_TICKS = 100
 local PULSE_LOWEST_OPACITY = 0.4
 local FLOW_TICKS = 150
 local FLOW_SEGMENTS = 12
+local CYCLE_TICKS = 200
 local FULLY_OPAQUE = 1
 
 ---@class AnimatedTile
@@ -51,15 +53,32 @@ local function closedLoop(colours)
     return loop
 end
 
+---@param loop integer[] packed 0xRRGGBBAA colours in order, ending on the first
+---@param phase number how far round the loop, where each whole number is the start
+---@return integer packed the colour that far round, blended between its neighbours
+local function loopColour(loop, phase)
+    local steps = #loop - 1
+    local position = phase % 1 * steps
+    local step = math.min(math.floor(position), steps - 1)
+    return Colour.Blend(loop[step + 1], loop[step + 2], position - step)
+end
+
 ---@param tile AnimatedTile
 local function fillFlowColours(tile)
     local colours, loop = tile.paint.colours, assert(tile.loop)
-    local steps = #loop - 1
     local phase = animation.tick % FLOW_TICKS / FLOW_TICKS
     for edge = 0, FLOW_SEGMENTS do
-        local position = (edge / FLOW_SEGMENTS - phase) % 1 * steps
-        local step = math.min(math.floor(position), steps - 1)
-        colours[edge + 1] = Colour.Blend(loop[step + 1], loop[step + 2], position - step)
+        colours[edge + 1] = loopColour(loop, edge / FLOW_SEGMENTS - phase)
+    end
+end
+
+---@param tile AnimatedTile
+local function fillCycleColour(tile)
+    local paint = tile.paint
+    local colour = loopColour(assert(paint.cycle), animation.tick % CYCLE_TICKS / CYCLE_TICKS)
+    paint.colours[1] = colour
+    if paint.glow ~= nil then
+        paint.glow.colour = colour
     end
 end
 
@@ -70,6 +89,8 @@ local function drawTiles()
         local tile = tiles[index]
         if animation.kind == FLOW then
             fillFlowColours(tile)
+        elseif animation.kind == CYCLE then
+            fillCycleColour(tile)
         end
         TileDrawing.Draw(canvas, tile.left, tile.top, tile, tile.paint)
     end

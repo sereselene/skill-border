@@ -75,6 +75,28 @@ SettingDefinitions.SETTINGS = {
             ["200m"] = 0xb1d1f3,
         },
     },
+    cycleColoursA = {
+        key = "cycle_colour_a",
+        kind = "colour",
+        default = {
+            ["99"] = 0xd3d8dd,
+            ["110"] = 0xe1bd9f,
+            ["120"] = 0xead49e,
+            ["150"] = 0xcdb5eb,
+            ["200m"] = 0x9ec6f0,
+        },
+    },
+    cycleColoursB = {
+        key = "cycle_colour_b",
+        kind = "colour",
+        default = {
+            ["99"] = 0x646a70,
+            ["110"] = 0x744926,
+            ["120"] = 0x7f6524,
+            ["150"] = 0x5d4080,
+            ["200m"] = 0x245586,
+        },
+    },
     categoryColours = {
         key = "category_colour",
         kind = "colour",
@@ -110,6 +132,12 @@ SettingDefinitions.SETTINGS = {
         kind = "choice",
         choices = { off = true, milestone200m = true, everyMilestone = true },
         default = "milestone200m",
+    },
+    effect = {
+        key = "effect",
+        kind = "choice",
+        choices = { styleDefault = true, colourCycle = true },
+        default = "styleDefault",
     },
     cardBackgrounds = {
         key = "card_backgrounds",

@@ -244,14 +244,37 @@ function FakeClient.InstallSkillsTab()
 end
 
 ---@class FakeSettingsView
+---@field titles string[] each AddTitle's text, in order
+---@field texts any[] each AddText's text or options, in order
 ---@field checkboxes table[] each AddCheckboxButton's choices and options, in order
 ---@field dropdowns table[] each AddComboBox, with its options and selected id
 ---@field pickers table[] each AddColourPicker, with its options, value and how often it was opened
+---@field sections FakeSettingsView[] each AddCollapseButton, with its text and options, and like PrettyUI's no AddColourPicker or AddTabs
+---@field tabs table|nil the AddTabs group, with its entries, options and one FakeSettingsView page per entry
+---@field options table|nil the options a SimpleView or collapse section was made with
 ---@field destroyed boolean
 
-local SETTINGS_VIEW_METHODS = {
-    AddTitle = function(_view, _text) end,
-    AddText = function(_view, _textOrOptions) end,
+---@param methods table
+---@return table host a FakeSettingsView with those methods
+local function newSettingsHost(methods)
+    return setmetatable({
+        titles = {},
+        texts = {},
+        checkboxes = {},
+        dropdowns = {},
+        pickers = {},
+        sections = {},
+        destroyed = false,
+    }, { __index = methods })
+end
+
+local SECTION_METHODS = {
+    AddTitle = function(view, text)
+        table.insert(view.titles, text)
+    end,
+    AddText = function(view, textOrOptions)
+        table.insert(view.texts, textOrOptions)
+    end,
     AddCheckboxButton = function(view, choices, options)
         table.insert(view.checkboxes, { choices = choices, options = options })
     end,
@@ -267,29 +290,57 @@ local SETTINGS_VIEW_METHODS = {
         table.insert(view.dropdowns, dropdown)
         return dropdown
     end,
-    AddColourPicker = function(view, options)
-        local picker = {
-            options = options,
-            value = options.value,
-            opened = 0,
-            SetValue = function(picker, colour, notify)
-                picker.value = colour
-                if notify ~= false then
-                    picker.options.onChange(picker, colour)
-                end
-            end,
-            Open = function(picker)
-                picker.opened = picker.opened + 1
-                return true
-            end,
-        }
-        table.insert(view.pickers, picker)
-        return picker
-    end,
-    Destroy = function(view)
-        view.destroyed = true
-    end,
 }
+
+local CONTENT_HOST_METHODS = setmetatable({}, { __index = SECTION_METHODS })
+
+function CONTENT_HOST_METHODS.AddTabs(view, entries, options)
+    local tabs = {
+        entries = entries,
+        options = options,
+        pages = {},
+        GetPage = function(tabs, index)
+            return tabs.pages[index]
+        end,
+    }
+    for index in ipairs(entries) do
+        tabs.pages[index] = newSettingsHost(CONTENT_HOST_METHODS)
+    end
+    view.tabs = tabs
+    return tabs
+end
+
+function CONTENT_HOST_METHODS.AddCollapseButton(view, text, options)
+    local section = newSettingsHost(SECTION_METHODS)
+    section.text = text
+    section.options = options
+    table.insert(view.sections, section)
+    return section
+end
+
+function CONTENT_HOST_METHODS.AddColourPicker(view, options)
+    local picker = {
+        options = options,
+        value = options.value,
+        opened = 0,
+        SetValue = function(picker, colour, notify)
+            picker.value = colour
+            if notify ~= false then
+                picker.options.onChange(picker, colour)
+            end
+        end,
+        Open = function(picker)
+            picker.opened = picker.opened + 1
+            return true
+        end,
+    }
+    table.insert(view.pickers, picker)
+    return picker
+end
+
+function CONTENT_HOST_METHODS.Destroy(view)
+    view.destroyed = true
+end
 
 ---@return FakeSettingsView[] views every settings view mounted, oldest first
 function FakeClient.InstallSettingsView()
@@ -298,13 +349,9 @@ function FakeClient.InstallSettingsView()
     _G.ui.SelectionChangeEvent = { DESELECTED = 0, SELECTED = 1 }
     _G.prettyui = _G.prettyui or {}
     _G.prettyui.SimpleView = {
-        new = function(_parent, _options)
-            local view = setmetatable({
-                checkboxes = {},
-                dropdowns = {},
-                pickers = {},
-                destroyed = false,
-            }, { __index = SETTINGS_VIEW_METHODS })
+        new = function(_parent, options)
+            local view = newSettingsHost(CONTENT_HOST_METHODS)
+            view.options = options
             table.insert(views, view)
             return view
         end,

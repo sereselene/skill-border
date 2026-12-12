@@ -1,5 +1,5 @@
 --[[
-The settings page beside Skill Border in the Plugin Hub: each milestone's switch and colours, the card backgrounds and the border's choices.
+The settings page beside Skill Border in the Plugin Hub: one row of tabs of switches, choices and colours, each section built on its own.
 ]]
 
 local BorderLayer = require("src/ui/border_layer")
@@ -38,6 +38,9 @@ local PALETTE_BY_CHOICES = {
 
 ---@type any|nil the mounted SimpleView
 local view = nil
+
+---@type integer the tab shown when the page opens, kept while the plugin is loaded
+local shownTab = 1
 
 ---@param handler function
 ---@return function guarded the handler, run through Safe.Call
@@ -88,11 +91,12 @@ local function selectEntry(dropdown, id)
     dropdown:Select(id)
 end
 
+---@param host any the page or section the control goes in
 ---@param settings Settings
 ---@param setting string the colour setting the control saves
 ---@param entry string the milestone or category it saves
 ---@param palette Palette the named colours it offers
-local function addColourControl(settings, setting, entry, palette)
+local function addColourControl(host, settings, setting, entry, palette)
     local colours = settings[setting]
     local dropdown, picker
     local selecting = false
@@ -103,7 +107,7 @@ local function addColourControl(settings, setting, entry, palette)
         selecting = false
     end
 
-    dropdown = view:AddComboBox({
+    dropdown = host:AddComboBox({
         inline = true,
         width = COLOUR_WIDTH,
         entries = palette.entries,
@@ -122,7 +126,7 @@ local function addColourControl(settings, setting, entry, palette)
             picker:SetValue(Colour.Opaque(rgb), false)
         end),
     })
-    picker = view:AddColourPicker({
+    picker = host:AddColourPicker({
         inline = true,
         value = Colour.Opaque(colours[entry]),
         onChange = guarded(function(_, colour)
@@ -132,14 +136,15 @@ local function addColourControl(settings, setting, entry, palette)
     })
 end
 
+---@param host any the page or section the control goes in
 ---@param settings Settings
 ---@param setting string the setting the dropdown saves
 ---@param choices Choice[]
 ---@param entry string|nil the entry it saves, nil for a setting with one value
 ---@param width integer
-local function addChoiceControl(settings, setting, choices, entry, width)
+local function addChoiceControl(host, settings, setting, choices, entry, width)
     local entries, valueById = Choices.Sorted(choices)
-    view:AddComboBox({
+    host:AddComboBox({
         inline = true,
         width = width,
         entries = entries,
@@ -152,37 +157,101 @@ local function addChoiceControl(settings, setting, choices, entry, width)
     })
 end
 
+---@param host any
+---@param _settings Settings
+---@param row TextRow
+local function addTextRow(host, _settings, row)
+    host:AddText(row.label)
+end
+
+---@param host any
 ---@param settings Settings
 ---@param row ColourRow
-local function addColourRow(settings, row)
-    local switch, entry = row.switch, row.entry
-    if switch == nil then
-        view:AddText({ text = row.label, width = LABEL_WIDTH })
-    else
-        view:AddCheckboxButton({
-            { text = row.label, value = entry, selected = valueOf(settings, switch, entry) },
-        }, {
-            width = LABEL_WIDTH,
-            onChange = guarded(function(_, _, _, selected)
-                change(settings, switch, selected, entry)
-            end),
-        })
-    end
+local function addColourRow(host, settings, row)
+    local entry = row.entry
+    host:AddText({ text = row.label, width = LABEL_WIDTH })
     if row.cardSpriteSetting ~= nil then
         local choices = CardSpriteIds.Known(assert(row.cardSpriteChoices))
-        addChoiceControl(settings, row.cardSpriteSetting, choices, entry, CARD_WIDTH)
+        addChoiceControl(host, settings, row.cardSpriteSetting, choices, entry, CARD_WIDTH)
     end
     local palette = PALETTE_BY_CHOICES[row.colourChoices or SettingsOptions.COLOUR_CHOICES]
     for _, setting in ipairs(row.colourSettings) do
-        addColourControl(settings, setting, assert(entry), palette)
+        addColourControl(host, settings, setting, entry, palette)
+    end
+end
+
+---@param host any
+---@param settings Settings
+---@param row ChoiceRow
+local function addChoiceRow(host, settings, row)
+    host:AddText({ text = row.label, width = LABEL_WIDTH })
+    addChoiceControl(host, settings, row.setting, row.choices, nil, CHOICE_WIDTH)
+end
+
+---@param host any
+---@param settings Settings
+---@param row SwitchRow
+local function addSwitchRow(host, settings, row)
+    local choices = {}
+    for index, switch in ipairs(row.switches) do
+        choices[index] = {
+            text = switch.label,
+            value = index,
+            selected = valueOf(settings, row.setting, switch.entry),
+        }
+    end
+    host:AddCheckboxButton(choices, {
+        inline = true,
+        onChange = guarded(function(_, _, index, selected)
+            change(settings, row.setting, selected, row.switches[index].entry)
+        end),
+    })
+end
+
+---@type table<string, fun(host: any, settings: Settings, row: SettingsRow)> by row kind
+local ROW_BUILDERS = {
+    text = addTextRow,
+    colour = addColourRow,
+    choice = addChoiceRow,
+    switches = addSwitchRow,
+}
+
+---@param settings Settings
+---@param section SettingsSection
+---@return boolean inUse
+local function isInUse(settings, section)
+    local use = section.usedWhen
+    return use ~= nil and settings[use.setting] == use.value
+end
+
+---@param page any
+---@param settings Settings
+---@param section SettingsSection
+local function addSection(page, settings, section)
+    local heading = section.heading
+    if heading ~= nil then
+        local inUse = isInUse(settings, section)
+        page:AddTitle(inUse and string.format(SettingsOptions.IN_USE_LABEL, heading) or heading)
+    end
+    for _, row in ipairs(section.rows) do
+        ROW_BUILDERS[row.kind](page, settings, row)
     end
 end
 
 ---@param settings Settings
----@param row ChoiceRow
-local function addChoiceRow(settings, row)
-    view:AddText({ text = row.label, width = LABEL_WIDTH })
-    addChoiceControl(settings, row.setting, row.choices, nil, CHOICE_WIDTH)
+---@param sections SettingsSection[]
+---@return SettingsSection[] ordered those without a heading, then those in use, then the rest, each in their order
+local function inUseFirst(settings, sections)
+    local ordered, frontCount = {}, 0
+    for _, section in ipairs(sections) do
+        if section.heading == nil or isInUse(settings, section) then
+            frontCount = frontCount + 1
+            table.insert(ordered, frontCount, section)
+        else
+            table.insert(ordered, section)
+        end
+    end
+    return ordered
 end
 
 ---@param component any
@@ -192,17 +261,25 @@ local function build(component, settings)
         categoryID = "auto",
         width = component.width,
         height = component.height,
+        scrollable = false,
     })
-    view:AddText(SettingsOptions.INTRO)
-    for _, section in ipairs(SettingsOptions.COLOUR_SECTIONS) do
-        view:AddTitle(section.heading)
-        for _, row in ipairs(section.rows) do
-            addColourRow(settings, row)
-        end
+    local entries = {}
+    for index, tab in ipairs(SettingsOptions.TABS) do
+        entries[index] = { text = tab.label }
     end
-    view:AddTitle(SettingsOptions.BORDER_HEADING)
-    for _, row in ipairs(SettingsOptions.BORDER_ROWS) do
-        addChoiceRow(settings, row)
+    local tabs = view:AddTabs(entries, {
+        height = component.height,
+        scrollable = true,
+        activeIndex = shownTab,
+        onChange = guarded(function(_, index)
+            shownTab = index
+        end),
+    })
+    for index, tab in ipairs(SettingsOptions.TABS) do
+        local page = tabs:GetPage(index)
+        for _, section in ipairs(inUseFirst(settings, tab.sections)) do
+            Safe.CallNamed(tab.label, addSection, page, settings, section)
+        end
     end
 end
 

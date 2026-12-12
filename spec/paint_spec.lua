@@ -1,6 +1,7 @@
 local FakeClient = require("spec/support/fake_client")
 local Paint = require("src/core/paint")
 local SavedSettings = require("src/core/saved_settings")
+local Styles = require("src/data/styles")
 local XpTable = require("src/data/xp_table")
 
 describe("paint", function()
@@ -99,6 +100,37 @@ describe("paint", function()
         assert.is_nil(Paint.ForMilestone("99", settings, "combat").animation)
         assert.are.equal("flow", Paint.ForMilestone("110", settings, "combat").animation)
     end)
+
+    it("cycles every style for Colour cycle, only where the Animation setting allows", function()
+        settings.effect = "colourCycle"
+        for style in pairs(Styles.BY_ID) do
+            settings.style = style
+            settings.animation = "milestone200m"
+            assert.are.equal("cycle", Paint.ForMilestone("200m", settings, "combat").animation)
+            assert.is_nil(Paint.ForMilestone("150", settings, "combat").animation)
+            settings.animation = "everyMilestone"
+            assert.are.equal("cycle", Paint.ForMilestone("99", settings, "combat").animation)
+            settings.animation = "off"
+            assert.is_nil(Paint.ForMilestone("200m", settings, "combat").animation)
+            assert.is_nil(Paint.ForMilestone("200m", settings, "combat").cycle)
+        end
+    end)
+
+    it(
+        "paints a cycling border in one colour, cycling through the milestone colour, A and B",
+        function()
+            settings.effect = "colourCycle"
+            settings.style = "category"
+            settings.milestoneColours["200m"] = 0x102030
+            settings.cycleColoursA["200m"] = 0x204060
+            settings.cycleColoursB["200m"] = 0x305070
+            local paint = assert(Paint.ForMilestone("200m", settings, "combat"))
+            assert.are.equal("solid", paint.fill)
+            assert.are.same({ 0x102030ff }, paint.colours)
+            assert.are.same({ 0x102030ff, 0x204060ff, 0x305070ff, 0x102030ff }, paint.cycle)
+            assert.are.equal(3, assert(paint.glow).strength)
+        end
+    )
 
     it("paints Rainbow by category in the skill's category colour and its shades", function()
         settings.style = "category"

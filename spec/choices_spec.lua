@@ -20,8 +20,14 @@ describe("choices", function()
 
     it("finds the entry standing for each named colour and inset, and none for others", function()
         local lists = { SettingsOptions.COLOUR_CHOICES }
-        for _, row in ipairs(SettingsOptions.BORDER_ROWS) do
-            table.insert(lists, row.choices)
+        for _, tab in ipairs(SettingsOptions.TABS) do
+            for _, section in ipairs(tab.sections) do
+                for _, row in ipairs(section.rows) do
+                    if row.kind == "choice" then
+                        table.insert(lists, row.choices)
+                    end
+                end
+            end
         end
         for _, list in ipairs(lists) do
             local entries, valueById = Choices.Sorted(list)

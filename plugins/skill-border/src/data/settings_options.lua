@@ -1,5 +1,5 @@
 --[[
-What the settings page shows: its text, its colour and card rows, the named colours and the border's choices.
+What the settings page shows: its tabs, their sections and rows, the named colours and the choices.
 ]]
 
 local CardLooks = require("src/data/card_looks")
@@ -10,28 +10,52 @@ local XpTable = require("src/data/xp_table")
 ---@field label string what the player sees
 ---@field value any what the choice saves
 
----@class ColourRow
+---@class TextRow
+---@field kind "text"
 ---@field label string
----@field entry string|nil the entry its settings save, a milestone or a category, nil for a setting with one value
----@field switch string|nil the switch setting shown as the row's checkbox, nil for a plain label
+
+---@class ColourRow
+---@field kind "colour"
+---@field label string
+---@field entry string the entry its settings save, a milestone or a category
 ---@field cardSpriteSetting string|nil the card sprite setting shown as a dropdown before the colours, nil for none
 ---@field cardSpriteChoices Choice[]|nil that dropdown's choices, before dropping any the client doesn't know
 ---@field colourSettings string[] the colour settings it shows, left to right
 ---@field colourChoices Choice[]|nil the named colours its colour controls offer, nil for the usual ones
 
----@class ColourSection
----@field heading string
----@field rows ColourRow[]
-
 ---@class ChoiceRow
+---@field kind "choice"
 ---@field label string
 ---@field setting string the setting the row saves
 ---@field choices Choice[]
 
+---@class Switch
+---@field label string
+---@field entry string|nil the entry it saves, nil for a setting with one value
+
+---@class SwitchRow
+---@field kind "switches"
+---@field setting string the switch setting the row saves
+---@field switches Switch[] shown as checkboxes on one row
+
+---@alias SettingsRow TextRow|ColourRow|ChoiceRow|SwitchRow
+
+---@class SectionUse
+---@field setting string the setting that puts the section in use
+---@field value any the value that does
+
+---@class SettingsSection
+---@field heading string|nil a title over the rows, nil for none
+---@field usedWhen SectionUse|nil puts the section first among the headed ones, marked in use, when the setting has the value
+---@field rows SettingsRow[]
+
+---@class SettingsTab
+---@field label string
+---@field sections SettingsSection[]
+
 local SettingsOptions = {}
 
-SettingsOptions.INTRO = "Changes save straight away."
-SettingsOptions.BORDER_HEADING = "Border"
+SettingsOptions.IN_USE_LABEL = "%s (In use)"
 SettingsOptions.CUSTOM_COLOUR = "custom"
 
 ---@type Choice[] each named colour as 0xRRGGBB, then Custom
@@ -54,44 +78,69 @@ SettingsOptions.COLOUR_CHOICES = {
 SettingsOptions.TINT_CHOICES =
     { { label = "None", value = CardLooks.NO_TINT }, table.unpack(SettingsOptions.COLOUR_CHOICES) }
 
----@type table<MilestoneId, string>
+local LEVEL_LABEL = "Level %s"
+
+---@type table<MilestoneId, string> each milestone's short label, a level's row label adding Level before it
 local MILESTONE_LABELS = {
-    ["99"] = "Level 99",
-    ["110"] = "Level 110",
-    ["120"] = "Level 120",
-    ["150"] = "Level 150 (Invention)",
+    ["99"] = "99",
+    ["110"] = "110",
+    ["120"] = "120",
+    ["150"] = "150 (Invention)",
     ["200m"] = "200m XP",
 }
 
----@type ColourRow[]
-local milestoneRows = {}
----@type ColourRow[]
+---@param label string
+---@return TextRow
+local function textRow(label)
+    return { kind = "text", label = label }
+end
+
+---@param label string
+---@param entry string
+---@param colourSettings string[]
+---@return ColourRow
+local function colourRow(label, entry, colourSettings)
+    return { kind = "colour", label = label, entry = entry, colourSettings = colourSettings }
+end
+
+---@param label string
+---@param setting string
+---@param choices Choice[]
+---@return ChoiceRow
+local function choiceRow(label, setting, choices)
+    return { kind = "choice", label = label, setting = setting, choices = choices }
+end
+
+---@type Switch[]
+local milestoneSwitches = {}
+---@type SettingsRow[]
+local milestoneRows = { textRow("Used by Original and Glow.") }
+---@type SettingsRow[]
 local ombreRows = {}
----@type ColourRow[]
-local cardRows =
-    { { label = "Show card backgrounds", switch = "cardBackgrounds", colourSettings = {} } }
+---@type SettingsRow[]
+local cycleRows = {}
+---@type SettingsRow[]
+local cardRows = {
+    {
+        kind = "switches",
+        setting = "cardBackgrounds",
+        switches = { { label = "Show card backgrounds" } },
+    },
+    textRow("A boosted or drained skill always shows the game's own card."),
+}
 for _, row in ipairs(XpTable.MILESTONES) do
     local milestone = row.milestone
-    local label = MILESTONE_LABELS[milestone]
-    table.insert(milestoneRows, {
-        label = label,
-        entry = milestone,
-        colourSettings = { "milestoneColours" },
-        switch = "milestonesShown",
-    })
-    table.insert(ombreRows, {
-        label = label,
-        entry = milestone,
-        colourSettings = { "ombreStartColours", "ombreEndColours" },
-    })
-    table.insert(cardRows, {
-        label = label,
-        entry = milestone,
-        cardSpriteSetting = "cardSprites",
-        cardSpriteChoices = CardLooks.SPRITE_CHOICES,
-        colourSettings = { "cardTints" },
-        colourChoices = SettingsOptions.TINT_CHOICES,
-    })
+    local shortLabel = MILESTONE_LABELS[milestone]
+    local label = tonumber(milestone) and string.format(LEVEL_LABEL, shortLabel) or shortLabel
+    table.insert(milestoneSwitches, { label = shortLabel, entry = milestone })
+    table.insert(milestoneRows, colourRow(label, milestone, { "milestoneColours" }))
+    table.insert(ombreRows, colourRow(label, milestone, { "ombreStartColours", "ombreEndColours" }))
+    table.insert(cycleRows, colourRow(label, milestone, { "cycleColoursA", "cycleColoursB" }))
+    local cardRow = colourRow(label, milestone, { "cardTints" })
+    cardRow.cardSpriteSetting = "cardSprites"
+    cardRow.cardSpriteChoices = CardLooks.SPRITE_CHOICES
+    cardRow.colourChoices = SettingsOptions.TINT_CHOICES
+    table.insert(cardRows, cardRow)
 end
 
 local CATEGORY_LABELS = {
@@ -102,23 +151,11 @@ local CATEGORY_LABELS = {
     { category = "elite", label = "Elite (Invention)" },
 }
 
----@type ColourRow[]
+---@type SettingsRow[]
 local categoryRows = {}
 for _, entry in ipairs(CATEGORY_LABELS) do
-    table.insert(categoryRows, {
-        label = entry.label,
-        entry = entry.category,
-        colourSettings = { "categoryColours" },
-    })
+    table.insert(categoryRows, colourRow(entry.label, entry.category, { "categoryColours" }))
 end
-
----@type ColourSection[] the colour sections, in order, above the Border heading
-SettingsOptions.COLOUR_SECTIONS = {
-    { heading = "Milestones", rows = milestoneRows },
-    { heading = "Ombre colours", rows = ombreRows },
-    { heading = "Category colours", rows = categoryRows },
-    { heading = "Card backgrounds", rows = cardRows },
-}
 
 ---@type Choice[] every style, by the name players see
 local styleChoices = {}
@@ -126,36 +163,79 @@ for id, style in pairs(Styles.BY_ID) do
     table.insert(styleChoices, { label = style.name, value = id })
 end
 
----@type ChoiceRow[] the rows under the Border heading, in order
-SettingsOptions.BORDER_ROWS = {
-    { label = "Style", setting = "style", choices = styleChoices },
+---@type SettingsTab[] the page's tabs, in order
+SettingsOptions.TABS = {
     {
-        label = "Inset",
-        setting = "borderInset",
-        choices = {
-            { label = "0 pixels, on the edge", value = 0 },
-            { label = "1 pixel in", value = 1 },
-            { label = "2 pixels in", value = 2 },
+        label = "Borders",
+        sections = {
+            {
+                rows = {
+                    choiceRow("Style", "style", styleChoices),
+                    choiceRow("Thickness", "borderThickness", {
+                        { label = "1 pixel", value = 1 },
+                        { label = "2 pixels", value = 2 },
+                        { label = "3 pixels", value = 3 },
+                    }),
+                    choiceRow("Inset", "borderInset", {
+                        { label = "0 pixels, on the edge", value = 0 },
+                        { label = "1 pixel in", value = 1 },
+                        { label = "2 pixels in", value = 2 },
+                    }),
+                },
+            },
+            {
+                heading = "Show borders at",
+                rows = {
+                    {
+                        kind = "switches",
+                        setting = "milestonesShown",
+                        switches = milestoneSwitches,
+                    },
+                },
+            },
         },
     },
     {
-        label = "Thickness",
-        setting = "borderThickness",
-        choices = {
-            { label = "1 pixel", value = 1 },
-            { label = "2 pixels", value = 2 },
-            { label = "3 pixels", value = 3 },
+        label = "Colours",
+        sections = {
+            { heading = "Milestone colours", rows = milestoneRows },
+            {
+                heading = "Ombre colours",
+                usedWhen = { setting = "style", value = "ombre" },
+                rows = ombreRows,
+            },
+            {
+                heading = "Category colours",
+                usedWhen = { setting = "style", value = "category" },
+                rows = categoryRows,
+            },
         },
     },
     {
-        label = "Animation",
-        setting = "animation",
-        choices = {
-            { label = "Off", value = "off" },
-            { label = "200m only", value = "milestone200m" },
-            { label = "Every milestone", value = "everyMilestone" },
+        label = "Effects",
+        sections = {
+            {
+                rows = {
+                    choiceRow("Effect", "effect", {
+                        { label = "Style default", value = "styleDefault" },
+                        { label = "Colour cycle", value = "colourCycle" },
+                    }),
+                    choiceRow("Animation", "animation", {
+                        { label = "Off", value = "off" },
+                        { label = "200m only", value = "milestone200m" },
+                        { label = "Every milestone", value = "everyMilestone" },
+                    }),
+                    textRow("Animation picks which milestones move. Effect picks how they move."),
+                },
+            },
+            {
+                heading = "Cycle colours",
+                usedWhen = { setting = "effect", value = "colourCycle" },
+                rows = cycleRows,
+            },
         },
     },
+    { label = "Cards", sections = { { rows = cardRows } } },
 }
 
 return SettingsOptions
