@@ -13,6 +13,19 @@ describe("saved settings", function()
         assert.are.equal(0, settings.borderInset)
     end)
 
+    it("starts each milestone's cycle colour 1 on its default milestone colour, apart", function()
+        FakeClient.InstallDatabase()
+        local settings = SavedSettings.Load()
+        local milestones = 0
+        for milestone, colour in pairs(settings.milestoneColours) do
+            assert.are.equal(colour, settings.cycleColours1[milestone])
+            milestones = milestones + 1
+        end
+        assert.are.equal(5, milestones)
+        settings.cycleColours1["99"] = 0x123456
+        assert.are_not.equal(0x123456, settings.milestoneColours["99"])
+    end)
+
     it("keeps valid saved values, with 1 and 0 for switches", function()
         FakeClient.InstallDatabase({
             skill_border_milestone_colour_99 = { value = 0x123456 },

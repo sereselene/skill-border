@@ -28,6 +28,15 @@ local function forEveryMilestone(value)
     return defaults
 end
 
+---@type table<MilestoneId, integer> 0xRRGGBB
+local MILESTONE_COLOUR_DEFAULTS = {
+    ["99"] = 0xa7b0ba,
+    ["110"] = 0xc27a3f,
+    ["120"] = 0xd4a93c,
+    ["150"] = 0x9b6bd6,
+    ["200m"] = 0x3c8de0,
+}
+
 ---@type table<string, true> every card sprite choice, by value
 local cardSpriteValues = {}
 for _, choice in ipairs(CardLooks.SPRITE_CHOICES) do
@@ -45,13 +54,7 @@ SettingDefinitions.SETTINGS = {
     milestoneColours = {
         key = "milestone_colour",
         kind = "colour",
-        default = {
-            ["99"] = 0xa7b0ba,
-            ["110"] = 0xc27a3f,
-            ["120"] = 0xd4a93c,
-            ["150"] = 0x9b6bd6,
-            ["200m"] = 0x3c8de0,
-        },
+        default = MILESTONE_COLOUR_DEFAULTS,
     },
     ombreStartColours = {
         key = "ombre_start_colour",
@@ -75,8 +78,13 @@ SettingDefinitions.SETTINGS = {
             ["200m"] = 0xb1d1f3,
         },
     },
-    cycleColoursA = {
-        key = "cycle_colour_a",
+    cycleColours1 = {
+        key = "cycle_colour_1",
+        kind = "colour",
+        default = MILESTONE_COLOUR_DEFAULTS,
+    },
+    cycleColours2 = {
+        key = "cycle_colour_2",
         kind = "colour",
         default = {
             ["99"] = 0xd3d8dd,
@@ -86,8 +94,8 @@ SettingDefinitions.SETTINGS = {
             ["200m"] = 0x9ec6f0,
         },
     },
-    cycleColoursB = {
-        key = "cycle_colour_b",
+    cycleColours3 = {
+        key = "cycle_colour_3",
         kind = "colour",
         default = {
             ["99"] = 0x646a70,

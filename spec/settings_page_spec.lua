@@ -140,7 +140,7 @@ describe("settings page", function()
 
     local BUILT = {
         { 5, 0, 1, 0, {} },
-        { 30, 30, 0, 0, {} },
+        { 35, 35, 0, 0, {} },
         { 10, 5, 1, 0, {} },
     }
 
@@ -242,7 +242,7 @@ describe("settings page", function()
                 style = "glow",
                 effect = "colourCycle",
                 titles = { "Cycle colours (In use)", default[1], default[2], default[3] },
-                keys = { [1] = "skill_border_cycle_colour_a_99" },
+                keys = { [1] = "skill_border_cycle_colour_1_99" },
             },
             {
                 style = "ombre",
@@ -255,8 +255,8 @@ describe("settings page", function()
                 },
                 keys = {
                     [1] = "skill_border_ombre_start_colour_99",
-                    [11] = "skill_border_cycle_colour_a_99",
-                    [21] = "skill_border_milestone_colour_99",
+                    [11] = "skill_border_cycle_colour_1_99",
+                    [26] = "skill_border_milestone_colour_99",
                 },
             },
             {
@@ -401,25 +401,37 @@ describe("settings page", function()
     end)
 
     it(
-        "saves the effect picked, and a 99 A and a 200m B cycle colour under their own keys",
+        "saves the effect picked, and a 99 colour 1 and a 200m colour 3 under their own keys",
         function()
             local borders, colours = page(BORDERS), page(COLOURS)
             assert.are.equal("Style default", shown(borders.dropdowns[2]))
             pick(borders.dropdowns[2], "Colour cycle")
             pick(colours.dropdowns[21], "Gold")
-            accept(colours.pickers[30], 0xabcdefff)
+            accept(colours.pickers[35], 0xabcdefff)
             assert.are.same({ value = "colourCycle" }, held.skill_border_effect)
-            assert.are.same({ value = 0xd4a93c }, held.skill_border_cycle_colour_a_99)
-            assert.are.same({ value = 0xabcdef }, held.skill_border_cycle_colour_b_200m)
+            assert.are.same({ value = 0xd4a93c }, held.skill_border_cycle_colour_1_99)
+            assert.are.same({ value = 0xabcdef }, held.skill_border_cycle_colour_3_200m)
             assert.are.equal("colourCycle", settings.effect)
-            assert.are.equal(0xd4a93c, settings.cycleColoursA["99"])
-            assert.are.equal(0xabcdef, settings.cycleColoursB["200m"])
+            assert.are.equal(0xd4a93c, settings.cycleColours1["99"])
+            assert.are.equal(0xabcdef, settings.cycleColours3["200m"])
             assert.is_nil(held.skill_border_ombre_start_colour_99)
             assert.is_nil(held.skill_border_ombre_end_colour_200m)
-            assert.is_nil(held.skill_border_cycle_colour_b_99)
+            assert.is_nil(held.skill_border_cycle_colour_3_99)
+            assert.is_nil(held.skill_border_cycle_colour_1_200m)
+            assert.is_nil(held.skill_border_milestone_colour_99)
+            assert.is_nil(held.skill_border_milestone_colour_200m)
             assert.spy(BorderLayer.MarkChanged).was_called(3)
         end
     )
+
+    it("fits three cycle colours on one line with a narrower label and dropdowns", function()
+        local colours = page(COLOURS)
+        assert.are.same({ text = "99", width = 100 }, colours.texts[17])
+        for position = 21, 23 do
+            assert.are.equal(90, colours.dropdowns[position].options.width)
+        end
+        assert.are.equal(110, colours.dropdowns[1].options.width)
+    end)
 
     it("saves the card switch, a card sprite and a tint under their own keys", function()
         local cards = page(CARDS)

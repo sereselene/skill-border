@@ -135,7 +135,10 @@ for _, row in ipairs(XpTable.MILESTONES) do
     table.insert(milestoneSwitches, { label = shortLabel, entry = milestone })
     table.insert(milestoneRows, colourRow(label, milestone, { "milestoneColours" }))
     table.insert(ombreRows, colourRow(label, milestone, { "ombreStartColours", "ombreEndColours" }))
-    table.insert(cycleRows, colourRow(label, milestone, { "cycleColoursA", "cycleColoursB" }))
+    table.insert(
+        cycleRows,
+        colourRow(shortLabel, milestone, { "cycleColours1", "cycleColours2", "cycleColours3" })
+    )
     local cardRow = colourRow(label, milestone, { "cardTints" })
     cardRow.cardSpriteSetting = "cardSprites"
     cardRow.cardSpriteChoices = CardLooks.SPRITE_CHOICES

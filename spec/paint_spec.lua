@@ -117,20 +117,34 @@ describe("paint", function()
     end)
 
     it(
-        "paints a cycling border in one colour, cycling through the milestone colour, A and B",
+        "paints a cycling border and glow in colour 1, cycling through colours 1, 2 and 3",
         function()
             settings.effect = "colourCycle"
             settings.style = "category"
-            settings.milestoneColours["200m"] = 0x102030
-            settings.cycleColoursA["200m"] = 0x204060
-            settings.cycleColoursB["200m"] = 0x305070
+            settings.milestoneColours["200m"] = 0x998877
+            settings.cycleColours1["200m"] = 0x102030
+            settings.cycleColours2["200m"] = 0x204060
+            settings.cycleColours3["200m"] = 0x305070
             local paint = assert(Paint.ForMilestone("200m", settings, "combat"))
             assert.are.equal("solid", paint.fill)
             assert.are.same({ 0x102030ff }, paint.colours)
             assert.are.same({ 0x102030ff, 0x204060ff, 0x305070ff, 0x102030ff }, paint.cycle)
-            assert.are.equal(3, assert(paint.glow).strength)
+            assert.are.same({ colour = 0x102030ff, strength = 3 }, paint.glow)
         end
     )
+
+    it("keeps milestone colours and cycle colours apart", function()
+        settings.style = "glow"
+        settings.animation = "everyMilestone"
+        local still = Paint.ForMilestone("99", settings, "combat")
+        settings.cycleColours1["99"] = 0x102030
+        settings.cycleColours2["99"] = 0x204060
+        assert.are.same(still, Paint.ForMilestone("99", settings, "combat"))
+        settings.effect = "colourCycle"
+        local cycling = Paint.ForMilestone("99", settings, "combat")
+        settings.milestoneColours["99"] = 0x998877
+        assert.are.same(cycling, Paint.ForMilestone("99", settings, "combat"))
+    end)
 
     it("paints Rainbow by category in the skill's category colour and its shades", function()
         settings.style = "category"

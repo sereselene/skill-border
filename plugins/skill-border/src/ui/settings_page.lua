@@ -14,6 +14,9 @@ local SettingsPage = {}
 
 local LABEL_WIDTH = 170
 local COLOUR_WIDTH = 110
+local MOST_COLOURS_AT_FULL_WIDTH = 2
+local NARROW_LABEL_WIDTH = 100
+local NARROW_COLOUR_WIDTH = 90
 local CHOICE_WIDTH = 180
 local CARD_WIDTH = 140
 
@@ -96,7 +99,8 @@ end
 ---@param setting string the colour setting the control saves
 ---@param entry string the milestone or category it saves
 ---@param palette Palette the named colours it offers
-local function addColourControl(host, settings, setting, entry, palette)
+---@param width integer the dropdown's
+local function addColourControl(host, settings, setting, entry, palette, width)
     local colours = settings[setting]
     local dropdown, picker
     local selecting = false
@@ -109,7 +113,7 @@ local function addColourControl(host, settings, setting, entry, palette)
 
     dropdown = host:AddComboBox({
         inline = true,
-        width = COLOUR_WIDTH,
+        width = width,
         entries = palette.entries,
         selectedID = colourIdFor(palette, colours[entry]),
         onChange = guarded(function(_, id, _, eventType)
@@ -169,14 +173,18 @@ end
 ---@param row ColourRow
 local function addColourRow(host, settings, row)
     local entry = row.entry
-    host:AddText({ text = row.label, width = LABEL_WIDTH })
+    local labelWidth, colourWidth = LABEL_WIDTH, COLOUR_WIDTH
+    if #row.colourSettings > MOST_COLOURS_AT_FULL_WIDTH then
+        labelWidth, colourWidth = NARROW_LABEL_WIDTH, NARROW_COLOUR_WIDTH
+    end
+    host:AddText({ text = row.label, width = labelWidth })
     if row.cardSpriteSetting ~= nil then
         local choices = CardSpriteIds.Known(assert(row.cardSpriteChoices))
         addChoiceControl(host, settings, row.cardSpriteSetting, choices, entry, CARD_WIDTH)
     end
     local palette = PALETTE_BY_CHOICES[row.colourChoices or SettingsOptions.COLOUR_CHOICES]
     for _, setting in ipairs(row.colourSettings) do
-        addColourControl(host, settings, setting, entry, palette)
+        addColourControl(host, settings, setting, entry, palette, colourWidth)
     end
 end
 

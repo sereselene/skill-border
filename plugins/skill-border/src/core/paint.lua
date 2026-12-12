@@ -16,7 +16,7 @@ local Styles = require("src/data/styles")
 ---@field inset integer pixels between the tile's edge and the border
 ---@field thickness integer pixels, from the border's outer edge inward
 ---@field animation AnimationKind|nil how the border moves, nil when it stays still
----@field cycle integer[]|nil packed 0xRRGGBBAA, a colour cycle's milestone colour, A, B and the milestone colour again
+---@field cycle integer[]|nil packed 0xRRGGBBAA, a colour cycle's colours 1, 2, 3 and 1 again
 
 local Paint = {}
 
@@ -28,8 +28,8 @@ local CYCLE = "cycle"
 local COLOUR_CYCLE = "colourCycle"
 local SOLID = "solid"
 local GRADIENT = "gradient"
-local CYCLE_SOURCES = { "milestoneColours", "cycleColoursA", "cycleColoursB", "milestoneColours" }
-local CYCLING_COLOURS = { { from = "milestoneColours" } }
+local CYCLE_SOURCES = { "cycleColours1", "cycleColours2", "cycleColours3", "cycleColours1" }
+local CYCLING_COLOURS = { { from = "cycleColours1" } }
 
 ---@param settings Settings
 ---@param milestone MilestoneId
@@ -72,7 +72,7 @@ end
 ---@param settings Settings
 ---@param milestone MilestoneId
 ---@param animation AnimationKind|nil
----@return integer[]|nil cycle packed, the milestone colour, A, B and the milestone colour again, nil unless cycling
+---@return integer[]|nil cycle packed, colours 1, 2, 3 and 1 again, nil unless cycling
 local function cycleFor(settings, milestone, animation)
     if animation ~= CYCLE then
         return nil
@@ -87,12 +87,13 @@ end
 ---@param look MilestoneLook
 ---@param cycling boolean
 ---@return FillKind fill
----@return ColourRef[] references the border's colours, only the milestone colour while cycling
+---@return ColourRef[] references the border's colours, only cycle colour 1 while cycling
+---@return ColourRef|nil glowReference the glow's colour, cycle colour 1 while cycling
 local function fillFor(look, cycling)
     if cycling then
-        return SOLID, CYCLING_COLOURS
+        return SOLID, CYCLING_COLOURS, CYCLING_COLOURS[1]
     end
-    return look.fill, look.colours
+    return look.fill, look.colours, look.glow and look.glow.colour
 end
 
 ---@param milestone MilestoneId|nil the highest milestone the skill has reached
@@ -107,7 +108,7 @@ function Paint.ForMilestone(milestone, settings, category)
     local look = style.milestones[milestone]
     local animation = animationFor(style, look, settings, milestone)
     local cycle = cycleFor(settings, milestone, animation)
-    local fill, references = fillFor(look, cycle ~= nil)
+    local fill, references, glowReference = fillFor(look, cycle ~= nil)
     local colours = {}
     for index, reference in ipairs(references) do
         colours[index] = resolve(settings, milestone, category, reference)
@@ -116,7 +117,7 @@ function Paint.ForMilestone(milestone, settings, category)
         fill = fill,
         colours = colours,
         glow = look.glow and {
-            colour = resolve(settings, milestone, category, look.glow.colour),
+            colour = resolve(settings, milestone, category, assert(glowReference)),
             strength = look.glow.strength,
         },
         inset = settings.borderInset,

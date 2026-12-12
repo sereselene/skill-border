@@ -528,37 +528,37 @@ describe("border layer", function()
         assert.are.equal(0x112233ff, edge[#edge // 2][6])
     end)
 
-    it(
-        "cycles the border and its glow lines through the milestone colour, A and B every 200 ticks",
-        function()
-            settings.style = "glow"
-            settings.effect = "colourCycle"
-            settings.animation = "milestone200m"
-            settings.milestoneColours["200m"] = 0x102030
-            settings.cycleColoursA["200m"] = 0x204060
-            settings.cycleColoursB["200m"] = 0x203040
-            local canvas = animationCanvas
-            local function colourAt(ticks)
-                tick(ticks)
-                local drawn = rectangles(canvas())
-                local rgb = drawn[1][5] >> 8
-                for _, rectangle in ipairs(drawn) do
-                    assert.are.equal(rgb, rectangle[5] >> 8)
-                end
-                assert.are.equal(4 * 6, #drawn)
-                return rgb
+    it("cycles the border and its glow lines through colours 1, 2 and 3 every 200 ticks", function()
+        settings.style = "glow"
+        settings.effect = "colourCycle"
+        settings.animation = "milestone200m"
+        settings.milestoneColours["200m"] = 0x998877
+        settings.cycleColours1["200m"] = 0x102030
+        settings.cycleColours2["200m"] = 0x204060
+        settings.cycleColours3["200m"] = 0x203040
+        local canvas = animationCanvas
+        local function colourAt(ticks)
+            tick(ticks)
+            local drawn = rectangles(canvas())
+            local rgb = drawn[1][5] >> 8
+            for _, rectangle in ipairs(drawn) do
+                assert.are.equal(rgb, rectangle[5] >> 8)
             end
-            assert.are.equal(0x102030, colourAt(1))
-            assert.are.equal(0x204060, colourAt(67))
-            assert.are.equal(0x203850, colourAt(33))
-            assert.are.equal(0x203040, colourAt(34))
-            assert.are.equal(0x102030, colourAt(66))
-            settings.cycleColoursA["200m"] = 0x406080
-            BorderLayer.MarkChanged()
-            assert.are.equal(0x102030, colourAt(1))
-            assert.are.equal(0x406080, colourAt(67))
+            assert.are.equal(4 * 6, #drawn)
+            return rgb
         end
-    )
+        assert.are.equal(0x102030, colourAt(1))
+        assert.are.equal(0x204060, colourAt(67))
+        assert.are.equal(0x203850, colourAt(33))
+        assert.are.equal(0x203040, colourAt(34))
+        assert.are.equal(0x102030, colourAt(66))
+        settings.cycleColours2["200m"] = 0x406080
+        settings.milestoneColours["200m"] = 0x112233
+        BorderLayer.MarkChanged()
+        assert.are.equal(0x102030, colourAt(1))
+        assert.are.equal(0x406080, colourAt(67))
+        assert.are.equal(0x203040, colourAt(67))
+    end)
 
     it("draws a gradient style in one colour while it cycles", function()
         settings.effect = "colourCycle"
