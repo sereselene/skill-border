@@ -2,6 +2,7 @@ local BorderLayer = require("src/ui/border_layer")
 local CardSpriteIds = require("src/core/card_sprite_ids")
 local Choices = require("src/core/choices")
 local FakeClient = require("spec/support/fake_client")
+local Find = require("spec/support/settings_page_find")
 local SavedSettings = require("src/core/saved_settings")
 local SettingsOptions = require("src/data/settings_options")
 local Styles = require("src/data/styles")
@@ -54,10 +55,23 @@ describe("settings page", function()
         return listed
     end
 
-    ---@param index integer
-    ---@return table page the tab's page in the newest view
-    local function page(index)
-        return views[#views].tabs.pages[index]
+    ---@param label string
+    ---@return table page the tab with that label, in the newest view
+    local function tab(label)
+        return Find.Tab(views[#views], label)
+    end
+
+    ---@param label string the tab's label
+    ---@param heading string|nil
+    ---@return table found what Find.Under finds under the heading on that tab
+    local function under(label, heading)
+        return Find.Under(tab(label), heading)
+    end
+
+    ---@param row string the Style tab row, Style or Animation
+    ---@param label string the entry to pick
+    local function pickIn(row, label)
+        pick(under("Style", row).dropdowns[1], label)
     end
 
     ---@param group table a checkbox group
@@ -83,7 +97,7 @@ describe("settings page", function()
 
     ---@return table radio the Style tab's Colour by radio group
     local function colourBy()
-        return page(STYLE).radios[1]
+        return under("Style", "Colour by").radio
     end
 
     ---@param picker table
@@ -124,12 +138,12 @@ describe("settings page", function()
     it(
         "shows each milestone's switch, colour and swatch, with Custom for an unnamed colour",
         function()
-            assert.is_true(page(BORDERS).checkboxes[1].choices[5].selected)
-            assert.are.equal("Silver", shown(page(STYLE).dropdowns[3]))
-            assert.are.equal(0xa7b0baff, page(STYLE).pickers[1].value)
-            assert.are.equal("Custom", shown(page(STYLE).dropdowns[9]))
-            assert.are.equal(0x123abcff, page(STYLE).pickers[7].value)
-            assert.are.equal("0 pixels, on the edge", shown(page(BORDERS).dropdowns[2]))
+            assert.is_true(under("Borders", "Show borders at").checkboxes.choices[5].selected)
+            assert.are.equal("Silver", shown(under("Style", "99").dropdowns[1]))
+            assert.are.equal(0xa7b0baff, under("Style", "99").pickers[1].value)
+            assert.are.equal("Custom", shown(under("Style", "120").dropdowns[1]))
+            assert.are.equal(0x123abcff, under("Style", "120").pickers[1].value)
+            assert.are.equal("0 pixels, on the edge", shown(under("Borders", "Inset").dropdowns[1]))
         end
     )
 
@@ -164,8 +178,8 @@ describe("settings page", function()
     it("builds one row of tabs at the top, with no intro line and no tabs inside tabs", function()
         assert.are.same({}, view.texts)
         assert.are.same({}, view.titles)
-        for index, tab in ipairs(SettingsOptions.TABS) do
-            assert.are.same({ text = tab.label }, view.tabs.entries[index])
+        for index, options in ipairs(SettingsOptions.TABS) do
+            assert.are.same({ text = options.label }, view.tabs.entries[index])
         end
         assert.are.equal(#SettingsOptions.TABS, #view.tabs.entries)
         assert.are.same(BUILT, builtCounts())
@@ -200,7 +214,7 @@ describe("settings page", function()
     it(
         "shows the milestone switches as checkboxes on one row, each saving its own milestone",
         function()
-            local switches = page(BORDERS).checkboxes[1]
+            local switches = under("Borders", "Show borders at").checkboxes
             assert.is_true(switches.options.inline)
             tick(switches, "200m XP", false)
             assert.are.same({ value = 0 }, held.skill_border_milestone_shown_200m)
@@ -227,32 +241,32 @@ describe("settings page", function()
     end
 
     it("orders Borders as Show borders at, then Border size with Thickness and Inset", function()
-        local borders = page(BORDERS)
+        local borders = tab("Borders")
         assert.are.same({ "Show borders at", "Border size" }, borders.titles)
         assert.are.same({ "Thickness", "Inset" }, firstTexts(borders, #borders.texts))
         assert.are.equal(1, #borders.checkboxes)
-        for position, choice in ipairs({
-            { label = "3 pixels", key = "skill_border_border_thickness" },
-            { label = "2 pixels in", key = "skill_border_border_inset" },
+        for row, choice in pairs({
+            Thickness = { label = "3 pixels", key = "skill_border_border_thickness" },
+            Inset = { label = "2 pixels in", key = "skill_border_border_inset" },
         }) do
-            pick(borders.dropdowns[position], choice.label)
+            pick(under("Borders", row).dropdowns[1], choice.label)
             assert.is_not_nil(held[choice.key])
         end
     end)
 
     it("enables colour 2 on the Style tab live when Style changes there to Ombre", function()
-        local style = page(STYLE)
-        local colour2, colour3 = style.dropdowns[4], style.dropdowns[5]
+        local row99 = under("Style", "99")
+        local colour2, colour3 = row99.dropdowns[2], row99.dropdowns[3]
         assert.is_true(colour2.disabled)
-        pick(style.dropdowns[1], "Ombre")
+        pickIn("Style", "Ombre")
         assert.is_false(colour2.disabled)
-        assert.is_false(style.pickers[2].disabled)
+        assert.is_false(row99.pickers[2].disabled)
         assert.is_true(colour3.disabled)
         assert.are.equal(1, #views)
     end)
 
     it("orders Style as Style, Animation, Animate at, then Colours, with no line", function()
-        local style = page(STYLE)
+        local style = tab("Style")
         assert.are.same({
             "Style",
             "One solid colour.",
@@ -263,14 +277,15 @@ describe("settings page", function()
         }, firstTexts(style, 6))
         assert.are.same({ "Animate at", "Colours" }, style.titles)
         assert.are.equal(1, #style.checkboxes)
-        assert.are.same({ "Colour pulse", "Default" }, labels(style.dropdowns[2]))
-        assert.are.equal("Default", shown(style.dropdowns[2]))
+        local animation = under("Style", "Animation").dropdowns[1]
+        assert.are.same({ "Colour pulse", "Default" }, labels(animation))
+        assert.are.equal("Default", shown(animation))
         assert.are.equal(1, #style.radios)
-        for position, choice in ipairs({
-            { label = "Ombre", key = "skill_border_style" },
-            { label = "Colour pulse", key = "skill_border_animation" },
+        for row, choice in pairs({
+            Style = { label = "Ombre", key = "skill_border_style" },
+            Animation = { label = "Colour pulse", key = "skill_border_animation" },
         }) do
-            pick(style.dropdowns[position], choice.label)
+            pickIn(row, choice.label)
             assert.is_not_nil(held[choice.key])
         end
         assert.are.same({ "Borders", "Style", "Cards" }, {
@@ -282,16 +297,20 @@ describe("settings page", function()
 
     it("shows the milestone or the category rows by Colour by, with no In use", function()
         local milestoneKeys = {
-            [3] = "skill_border_milestone_colour_99",
-            [4] = "skill_border_milestone_colour_2_99",
-            [5] = "skill_border_milestone_colour_3_99",
-            [17] = "skill_border_milestone_colour_3_200m",
+            ["99"] = {
+                "skill_border_milestone_colour_99",
+                "skill_border_milestone_colour_2_99",
+                "skill_border_milestone_colour_3_99",
+            },
+            ["200m XP"] = { [3] = "skill_border_milestone_colour_3_200m" },
         }
         local categoryKeys = {
-            [3] = "skill_border_category_colour_combat",
-            [4] = "skill_border_category_colour_2_combat",
-            [5] = "skill_border_category_colour_3_combat",
-            [17] = "skill_border_category_colour_3_elite",
+            Combat = {
+                "skill_border_category_colour_combat",
+                "skill_border_category_colour_2_combat",
+                "skill_border_category_colour_3_combat",
+            },
+            Elite = { [3] = "skill_border_category_colour_3_elite" },
         }
         for _, case in ipairs({
             { style = "mastery", colourBy = "milestone", keys = milestoneKeys, label = "99" },
@@ -301,19 +320,21 @@ describe("settings page", function()
         }) do
             settings.style, settings.colourBy = case.style, case.colourBy
             SettingsPage.Open({ width = 400, height = 300 }, settings)
-            assert.are.same({ "Animate at", "Colours" }, page(STYLE).titles)
-            assert.are.same({ text = case.label, width = 100 }, page(STYLE).texts[6])
+            assert.are.same({ "Animate at", "Colours" }, tab("Style").titles)
+            assert.are.same({ text = case.label, width = 100 }, under("Style", case.label).label)
             assert.are.same(BUILT, builtCounts())
-            for position, key in pairs(case.keys) do
-                pick(page(STYLE).dropdowns[position], "Gold")
-                assert.are.same({ value = 0xd4a93c }, held[key])
+            for row, keys in pairs(case.keys) do
+                for column, key in pairs(keys) do
+                    pick(under("Style", row).dropdowns[column], "Gold")
+                    assert.are.same({ value = 0xd4a93c }, held[key])
+                end
             end
         end
     end)
 
     it("starts on Borders, and opens again on the tab last shown", function()
         assert.are.equal(BORDERS, view.tabs.options.activeIndex)
-        view.tabs.options.onChange(view.tabs, CARDS, nil, page(CARDS))
+        view.tabs.options.onChange(view.tabs, CARDS, nil, tab("Cards"))
         SettingsPage.Close()
         SettingsPage.Open({ width = 400, height = 300 }, settings)
         assert.are.equal(CARDS, views[2].tabs.options.activeIndex)
@@ -322,10 +343,10 @@ describe("settings page", function()
     it(
         "saves a named colour under its key, and shows it in the swatch without the picker saving",
         function()
-            pick(page(STYLE).dropdowns[3], "Gold")
+            pick(under("Style", "99").dropdowns[1], "Gold")
             assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_99)
             assert.are.equal(0xd4a93c, settings.milestoneColours["99"])
-            assert.are.equal(0xd4a93cff, page(STYLE).pickers[1].value)
+            assert.are.equal(0xd4a93cff, under("Style", "99").pickers[1].value)
             assert.spy(BorderLayer.MarkChanged).was_called(1)
         end
     )
@@ -333,13 +354,13 @@ describe("settings page", function()
     it(
         "opens the picker for Custom, saving nothing, and a close without accepting changes nothing",
         function()
-            local milestones = page(STYLE)
-            local dropdown = milestones.dropdowns[3]
+            local row99 = under("Style", "99")
+            local dropdown = row99.dropdowns[1]
             dropdown.options.onChange(dropdown, 1, "Blue", ui.SelectionChangeEvent.DESELECTED)
             pick(dropdown, "Custom")
-            assert.are.equal(1, milestones.pickers[1].opened)
+            assert.are.equal(1, row99.pickers[1].opened)
             assert.are.equal("Silver", shown(dropdown))
-            assert.are.equal(0xa7b0baff, milestones.pickers[1].value)
+            assert.are.equal(0xa7b0baff, row99.pickers[1].value)
             assert.are.equal(0xa7b0ba, settings.milestoneColours["99"])
             assert.are.same({ skill_border_milestone_colour_120 = { value = 0x123abc } }, held)
             assert.spy(BorderLayer.MarkChanged).was_not_called()
@@ -347,20 +368,20 @@ describe("settings page", function()
     )
 
     it("saves an accepted colour once, and shows the matching name or Custom", function()
-        local milestones = page(STYLE)
-        accept(milestones.pickers[1], 0xd4a93cff)
+        local row99, row110 = under("Style", "99"), under("Style", "110")
+        accept(row99.pickers[1], 0xd4a93cff)
         assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_99)
-        assert.are.equal("Gold", shown(milestones.dropdowns[3]))
+        assert.are.equal("Gold", shown(row99.dropdowns[1]))
         assert.spy(BorderLayer.MarkChanged).was_called(1)
-        accept(milestones.pickers[4], 0xabcdef80)
+        accept(row110.pickers[1], 0xabcdef80)
         assert.are.same({ value = 0xabcdef }, held.skill_border_milestone_colour_110)
         assert.are.equal(0xabcdef, settings.milestoneColours["110"])
-        assert.are.equal("Custom", shown(milestones.dropdowns[6]))
+        assert.are.equal("Custom", shown(row110.dropdowns[1]))
         assert.spy(BorderLayer.MarkChanged).was_called(2)
     end)
 
     it("saves the inset picked", function()
-        pick(page(BORDERS).dropdowns[2], "2 pixels in")
+        pick(under("Borders", "Inset").dropdowns[1], "2 pixels in")
         assert.are.same({ value = 2 }, held.skill_border_border_inset)
         assert.are.equal(2, settings.borderInset)
     end)
@@ -370,7 +391,7 @@ describe("settings page", function()
         package.loaded["src/data/settings_options"] = nil
         package.loaded["src/ui/settings_page"] = nil
         require("src/ui/settings_page").Open({ width = 400, height = 300 }, settings)
-        local dropdown = page(STYLE).dropdowns[1]
+        local dropdown = under("Style", "Style").dropdowns[1]
         local names = {}
         for _, style in pairs(Styles.BY_ID) do
             table.insert(names, style.name)
@@ -388,7 +409,7 @@ describe("settings page", function()
     end)
 
     it("saves the thickness picked", function()
-        pick(page(BORDERS).dropdowns[1], "3 pixels")
+        pick(under("Borders", "Thickness").dropdowns[1], "3 pixels")
         assert.are.same({ value = 3 }, held.skill_border_border_thickness)
         assert.are.equal(3, settings.borderThickness)
         assert.spy(BorderLayer.MarkChanged).was_called(1)
@@ -397,25 +418,23 @@ describe("settings page", function()
     it("saves a category colour under its own key, and offers Mastery", function()
         settings.colourBy = "category"
         SettingsPage.Open({ width = 400, height = 300 }, settings)
-        local colours = page(STYLE)
-        pick(colours.dropdowns[3], "Gold")
-        accept(colours.pickers[13], 0xabcdefff)
+        pick(under("Style", "Combat").dropdowns[1], "Gold")
+        accept(under("Style", "Elite").pickers[1], 0xabcdefff)
         assert.are.same({ value = 0xd4a93c }, held.skill_border_category_colour_combat)
         assert.are.same({ value = 0xabcdef }, held.skill_border_category_colour_elite)
         assert.are.equal(0xd4a93c, settings.categoryColours.combat)
         assert.are.equal(0xabcdef, settings.categoryColours.elite)
         assert.is_nil(held.skill_border_milestone_colour_99)
         assert.spy(BorderLayer.MarkChanged).was_called(2)
-        pick(page(STYLE).dropdowns[1], "Mastery")
+        pickIn("Style", "Mastery")
         assert.are.same({ value = "mastery" }, held.skill_border_style)
     end)
 
     it("saves the animation picked, and each milestone ticked in Animate at", function()
-        local style = page(STYLE)
-        pick(style.dropdowns[2], "Colour pulse")
+        pickIn("Animation", "Colour pulse")
         assert.are.same({ value = "colourPulse" }, held.skill_border_animation)
         assert.are.equal("colourPulse", settings.animation)
-        local animateAt = style.checkboxes[1]
+        local animateAt = under("Style", "Animate at").checkboxes
         assert.is_true(animateAt.options.inline)
         assert.is_false(animateAt.choices[1].selected)
         assert.is_true(animateAt.choices[5].selected)
@@ -430,16 +449,16 @@ describe("settings page", function()
     end)
 
     it("saves Ombre's 99 colour 1 and 200m colour 2 under their own keys", function()
-        local colours = page(STYLE)
-        pick(colours.dropdowns[1], "Ombre")
-        pick(colours.dropdowns[3], "Gold")
-        accept(colours.pickers[14], 0xabcdefff)
+        local row99, row200m = under("Style", "99"), under("Style", "200m XP")
+        pickIn("Style", "Ombre")
+        pick(row99.dropdowns[1], "Gold")
+        accept(row200m.pickers[2], 0xabcdefff)
         assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_99)
         assert.are.same({ value = 0xabcdef }, held.skill_border_milestone_colour_2_200m)
         assert.are.equal(0xd4a93c, settings.milestoneColours["99"])
         assert.are.equal(0xabcdef, settings.milestoneColours2["200m"])
-        assert.are.equal(0xd4a93cff, colours.pickers[1].value)
-        assert.are.equal("Custom", shown(colours.dropdowns[16]))
+        assert.are.equal(0xd4a93cff, row99.pickers[1].value)
+        assert.are.equal("Custom", shown(row200m.dropdowns[2]))
         assert.is_nil(held.skill_border_milestone_colour_2_99)
         assert.is_nil(held.skill_border_milestone_colour_200m)
         assert.is_nil(held.skill_border_milestone_colour_3_99)
@@ -448,12 +467,12 @@ describe("settings page", function()
     end)
 
     it("saves Colour pulse, and a 99 colour 2 and a 200m colour 3 under their own keys", function()
-        local colours = page(STYLE)
-        assert.are.equal("Default", shown(colours.dropdowns[2]))
-        pick(colours.dropdowns[2], "Colour pulse")
-        pick(colours.dropdowns[4], "Gold")
-        accept(colours.pickers[15], 0xabcdefff)
-        assert.are.equal("Colour pulse", shown(colours.dropdowns[2]))
+        local animation = under("Style", "Animation").dropdowns[1]
+        assert.are.equal("Default", shown(animation))
+        pick(animation, "Colour pulse")
+        pick(under("Style", "99").dropdowns[2], "Gold")
+        accept(under("Style", "200m XP").pickers[3], 0xabcdefff)
+        assert.are.equal("Colour pulse", shown(animation))
         assert.are.same({ value = "colourPulse" }, held.skill_border_animation)
         assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_2_99)
         assert.are.same({ value = 0xabcdef }, held.skill_border_milestone_colour_3_200m)
@@ -470,52 +489,58 @@ describe("settings page", function()
     end)
 
     it("labels 150 as 150 and Level 150, with no Invention", function()
-        assert.are.equal("150", page(BORDERS).checkboxes[1].choices[4].text)
-        assert.are.same({ text = "150", width = 100 }, page(STYLE).texts[9])
-        assert.are.equal("150", page(STYLE).checkboxes[1].choices[4].text)
-        assert.are.same({ text = "Level 150", width = 100 }, page(CARDS).texts[5])
+        assert.are.equal("150", under("Borders", "Show borders at").checkboxes.choices[4].text)
+        assert.are.same({ text = "150", width = 100 }, under("Style", "150").label)
+        assert.are.equal("150", under("Style", "Animate at").checkboxes.choices[4].text)
+        assert.are.same({ text = "Level 150", width = 100 }, under("Cards", "Level 150").label)
     end)
 
     it("fits three colours a milestone on one line with narrower dropdowns", function()
-        local colours = page(STYLE)
-        assert.are.same({ text = "99", width = 100 }, colours.texts[6])
-        local others =
-            { page(BORDERS).texts[1], colours.texts[5], colours.texts[6], page(CARDS).texts[5] }
-        for _, label in ipairs(others) do
-            assert.are.equal(colours.texts[1].width, label.width)
+        local row99 = under("Style", "99")
+        assert.are.same({ text = "99", width = 100 }, row99.label)
+        for _, label in ipairs({
+            under("Borders", "Thickness").label,
+            under("Style", "Colour by").label,
+            row99.label,
+            under("Cards", "Level 150").label,
+        }) do
+            assert.are.equal(under("Style", "Style").label.width, label.width)
         end
-        for position = 3, 5 do
-            assert.are.equal(90, colours.dropdowns[position].options.width)
+        for column = 1, 3 do
+            assert.are.equal(90, row99.dropdowns[column].options.width)
         end
-        assert.are.equal(110, page(CARDS).dropdowns[2].options.width)
+        assert.are.equal(110, under("Cards", "Level 99").dropdowns[2].options.width)
     end)
 
     it("describes the saved Style and Animation, changing it live with no rebuild", function()
         settings.style, settings.animation = "mastery", "colourPulse"
         SettingsPage.Open({ width = 400, height = 300 }, settings)
-        local style, count = page(STYLE), #views
-        local described = { style.shownTexts[2], style.shownTexts[4] }
+        local count = #views
+        local described = {
+            under("Style", "Style").description.object,
+            under("Style", "Animation").description.object,
+        }
         assert.are.equal(
             "Gains colour with each milestone, ending in a rainbow at 200m.",
             described[1].content
         )
         assert.are.equal("Fades through colours 1, 2 and 3.", described[2].content)
-        pick(style.dropdowns[1], "Ombre")
-        pick(style.dropdowns[2], "Default")
+        pickIn("Style", "Ombre")
+        pickIn("Animation", "Default")
         assert.are.equal("A smooth blend of two colours.", described[1].content)
         assert.are.equal("Each style moves its own way.", described[2].content)
         assert.are.equal(count, #views)
-        assert.are.same(described, { style.shownTexts[2], style.shownTexts[4] })
+        assert.are.equal(described[1], under("Style", "Style").description.object)
+        assert.are.equal(described[2], under("Style", "Animation").description.object)
     end)
 
     it("describes in the first of 12, 11 and 13 point there is, muted, not the labels", function()
-        local style = page(STYLE)
         local small = { font = 11, colour = 0xb8ae9cff }
         small.text = "One solid colour."
-        assert.are.same(small, style.texts[2])
+        assert.are.same(small, under("Style", "Style").description.options)
         small.text = "Each style moves its own way."
-        assert.are.same(small, style.texts[4])
-        assert.are.same({ text = "Style", width = 100 }, style.texts[1])
+        assert.are.same(small, under("Style", "Animation").description.options)
+        assert.are.same({ text = "Style", width = 100 }, under("Style", "Style").label)
         assert.are.same({}, printed)
     end)
 
@@ -525,60 +550,64 @@ describe("settings page", function()
         package.loaded["src/ui/settings_page"] = nil
         SettingsPage = require("src/ui/settings_page")
         SettingsPage.Open({ width = 400, height = 300 }, settings)
-        assert.are.same({ text = "One solid colour.", colour = 0xb8ae9cff }, page(STYLE).texts[2])
+        assert.are.same(
+            { text = "One solid colour.", colour = 0xb8ae9cff },
+            under("Style", "Style").description.options
+        )
         assert.are.same({}, printed)
     end)
 
     it("describes every style and both animations, so a new choice without one fails", function()
-        local style = page(STYLE)
         for _, each in pairs(Styles.BY_ID) do
-            pick(style.dropdowns[1], each.name)
-            assert.is_string(style.shownTexts[2].content)
+            pickIn("Style", each.name)
+            assert.is_string(under("Style", "Style").description.object.content)
         end
         for _, label in ipairs({ "Colour pulse", "Default" }) do
-            pick(style.dropdowns[2], label)
-            assert.is_string(style.shownTexts[4].content)
+            pickIn("Animation", label)
+            assert.is_string(under("Style", "Animation").description.object.content)
         end
     end)
+
+    local MILESTONE_ROWS = { "99", "110", "120", "150", "200m XP" }
+    local CATEGORY_ROWS = { "Combat", "Gathering", "Artisan", "Support", "Elite" }
 
     ---@param colour2 boolean whether colour 2 should be enabled
     ---@param colour3 boolean whether colour 3 should be enabled
     local function assertColoursEnabled(colour2, colour3)
-        local colours = page(STYLE)
         local enabled = { true, colour2, colour3 }
-        for row = 0, 4 do
+        for _, label in ipairs(settings.colourBy == "category" and CATEGORY_ROWS or MILESTONE_ROWS) do
+            local row = under("Style", label)
             for column = 1, 3 do
-                local position = row * 3 + column
-                assert.are.equal(not enabled[column], colours.dropdowns[position + 2].disabled)
-                assert.are.equal(not enabled[column], colours.pickers[position].disabled)
+                assert.are.equal(not enabled[column], row.dropdowns[column].disabled)
+                assert.are.equal(not enabled[column], row.pickers[column].disabled)
             end
         end
-        for position = 1, 2 do
-            assert.is_false(colours.dropdowns[position].disabled)
+        for _, label in ipairs({ "Style", "Animation" }) do
+            assert.is_false(under("Style", label).dropdowns[1].disabled)
         end
-        assert.are.equal(15, #colours.pickers)
+        assert.are.equal(15, #tab("Style").pickers)
     end
 
     it("enables colours 2 and 3 live by Style and Animation, Mastery taking both", function()
         assertColoursEnabled(false, false)
-        pick(page(STYLE).dropdowns[1], "Ombre")
+        pickIn("Style", "Ombre")
         assertColoursEnabled(true, false)
-        pick(page(STYLE).dropdowns[1], "Mastery")
+        pickIn("Style", "Mastery")
         assertColoursEnabled(true, true)
-        pick(page(STYLE).dropdowns[2], "Colour pulse")
+        pickIn("Animation", "Colour pulse")
         assertColoursEnabled(true, true)
-        pick(page(STYLE).dropdowns[1], "Original")
+        pickIn("Style", "Original")
         assertColoursEnabled(true, true)
-        pick(page(STYLE).dropdowns[2], "Default")
+        pickIn("Animation", "Default")
         assertColoursEnabled(false, false)
         assert.are.equal(1, #views)
     end)
 
     it("enables colour 3 for Mastery with Default, and greys it out for Ombre", function()
-        pick(page(STYLE).dropdowns[1], "Mastery")
-        assert.are.equal("Default", shown(page(STYLE).dropdowns[2]))
+        pickIn("Style", "Mastery")
+        assert.are.equal("Default", shown(under("Style", "Animation").dropdowns[1]))
         assertColoursEnabled(true, true)
-        pick(page(STYLE).dropdowns[1], "Ombre")
+        pickIn("Style", "Ombre")
         assertColoursEnabled(true, false)
         settings.style = "mastery"
         SettingsPage.Open({ width = 400, height = 300 }, settings)
@@ -602,17 +631,17 @@ describe("settings page", function()
     it("enables and greys out category colours 2 and 3 by the same rules", function()
         settings.colourBy = "category"
         SettingsPage.Open({ width = 400, height = 300 }, settings)
-        assert.are.same({ text = "Combat", width = 100 }, page(STYLE).texts[6])
+        assert.are.same({ text = "Combat", width = 100 }, under("Style", "Combat").label)
         assertColoursEnabled(false, false)
-        pick(page(STYLE).dropdowns[1], "Ombre")
+        pickIn("Style", "Ombre")
         assertColoursEnabled(true, false)
-        pick(page(STYLE).dropdowns[2], "Colour pulse")
+        pickIn("Animation", "Colour pulse")
         assertColoursEnabled(true, true)
-        pick(page(STYLE).dropdowns[1], "Original")
+        pickIn("Style", "Original")
         assertColoursEnabled(true, true)
-        pick(page(STYLE).dropdowns[2], "Default")
+        pickIn("Animation", "Default")
         assertColoursEnabled(false, false)
-        pick(page(STYLE).dropdowns[1], "Mastery")
+        pickIn("Style", "Mastery")
         assertColoursEnabled(true, true)
         settings.style = "ombre"
         SettingsPage.Open({ width = 400, height = 300 }, settings)
@@ -620,8 +649,8 @@ describe("settings page", function()
     end)
 
     it("swaps the milestone and category rows on Update, on Style, keeping both", function()
-        view.tabs.options.onChange(view.tabs, STYLE, nil, page(STYLE))
-        pick(page(STYLE).dropdowns[3], "Gold")
+        view.tabs.options.onChange(view.tabs, STYLE, nil, tab("Style"))
+        pick(under("Style", "99").dropdowns[1], "Gold")
         choose(colourBy(), "Skill category")
         assert.are.equal(1, #views)
         SettingsPage.Update()
@@ -629,17 +658,17 @@ describe("settings page", function()
         assert.is_true(views[1].destroyed)
         assert.are.equal(STYLE, views[2].tabs.options.activeIndex)
         assert.are.equal("category", colourBy().options.selectedValue)
-        assert.are.same({ text = "Combat", width = 100 }, page(STYLE).texts[6])
-        assert.are.equal(17, #page(STYLE).dropdowns)
+        assert.are.same({ text = "Combat", width = 100 }, under("Style", "Combat").label)
+        assert.are.equal(17, #tab("Style").dropdowns)
         assertColoursEnabled(false, false)
-        pick(page(STYLE).dropdowns[3], "Silver")
+        pick(under("Style", "Combat").dropdowns[1], "Silver")
         SettingsPage.Update()
         assert.are.equal(2, #views)
         choose(colourBy(), "Milestone")
         SettingsPage.Update()
         assert.are.equal(3, #views)
-        assert.are.same({ text = "99", width = 100 }, page(STYLE).texts[6])
-        assert.are.equal("Gold", shown(page(STYLE).dropdowns[3]))
+        assert.are.same({ text = "99", width = 100 }, under("Style", "99").label)
+        assert.are.equal("Gold", shown(under("Style", "99").dropdowns[1]))
         assert.are.same({ value = 0xd4a93c }, held.skill_border_milestone_colour_99)
         assert.are.same({ value = 0xa7b0ba }, held.skill_border_category_colour_combat)
         assert.are.same({ value = "milestone" }, held.skill_border_colour_by)
@@ -667,10 +696,10 @@ describe("settings page", function()
         }, radio.choices)
         assert.is_true(radio.options.inline)
         assert.are.equal("milestone", radio.options.selectedValue)
-        assert.are.same({ text = "Colour by", width = 100 }, page(STYLE).texts[5])
-        assert.are.equal(page(STYLE).texts[6].width, page(STYLE).texts[5].width)
-        assert.are.same({ text = "Style", width = 100 }, page(STYLE).texts[1])
-        assert.are.same({ text = "Animation", width = 100 }, page(STYLE).texts[3])
+        assert.are.same({ text = "Colour by", width = 100 }, under("Style", "Colour by").label)
+        assert.are.equal(under("Style", "99").label.width, under("Style", "Colour by").label.width)
+        assert.are.same({ text = "Style", width = 100 }, under("Style", "Style").label)
+        assert.are.same({ text = "Animation", width = 100 }, under("Style", "Animation").label)
         choose(radio, "Skill category")
         assert.are.same({ value = "category" }, held.skill_border_colour_by)
         assert.are.equal("category", settings.colourBy)
@@ -726,33 +755,34 @@ describe("settings page", function()
     end)
 
     it("saves the card switch, a card sprite and a tint under their own keys", function()
-        local cards = page(CARDS)
-        tick(cards.checkboxes[1], "Show card backgrounds", true)
-        pick(cards.dropdowns[1], "Gold")
-        assert.are.equal("None", shown(cards.dropdowns[2]))
-        pick(cards.dropdowns[10], "Gold")
+        local row99, row200m = under("Cards", "Level 99"), under("Cards", "200m XP")
+        tick(under("Cards").checkboxes, "Show card backgrounds", true)
+        pick(row99.dropdowns[1], "Gold")
+        assert.are.equal("None", shown(row99.dropdowns[2]))
+        pick(row200m.dropdowns[2], "Gold")
         assert.are.same({ value = 1 }, held.skill_border_card_backgrounds)
         assert.are.same(
             { value = "STATS_BACKGROUND_MEMBERS_BUTTON_0" },
             held.skill_border_card_sprite_99
         )
         assert.are.same({ value = 0xd4a93c }, held.skill_border_card_tint_200m)
-        assert.are.equal(0xd4a93cff, cards.pickers[5].value)
-        pick(cards.dropdowns[10], "None")
+        assert.are.equal(0xd4a93cff, row200m.pickers[1].value)
+        pick(row200m.dropdowns[2], "None")
         assert.are.same({ value = 0x000000 }, held.skill_border_card_tint_200m)
-        assert.are.equal(0x000000ff, cards.pickers[5].value)
+        assert.are.equal(0x000000ff, row200m.pickers[1].value)
         assert.is_true(settings.cardBackgrounds)
         assert.spy(BorderLayer.MarkChanged).was_called(4)
     end)
 
     it("lists only the card sprites the client knows, and None only on the tint rows", function()
-        assert.are.same({ "Game default", "Gold" }, labels(page(CARDS).dropdowns[1]))
-        for _, host in ipairs({ page(BORDERS), page(STYLE) }) do
+        local row99 = under("Cards", "Level 99")
+        assert.are.same({ "Game default", "Gold" }, labels(row99.dropdowns[1]))
+        for _, host in ipairs({ tab("Borders"), tab("Style") }) do
             for _, dropdown in ipairs(host.dropdowns) do
                 assert.is_nil(Choices.IdFor(labels(dropdown), "None"))
             end
         end
-        assert.is_not_nil(Choices.IdFor(labels(page(CARDS).dropdowns[2]), "None"))
+        assert.is_not_nil(Choices.IdFor(labels(row99.dropdowns[2]), "None"))
     end)
 
     it("destroys the old page when opened again, and the page on close", function()

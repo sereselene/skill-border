@@ -1,5 +1,6 @@
 local App = require("src/app")
 local FakeClient = require("spec/support/fake_client")
+local Find = require("spec/support/settings_page_find")
 local match = require("luassert.match")
 
 describe("app", function()
@@ -91,7 +92,7 @@ describe("app", function()
             local views = FakeClient.InstallSettingsView()
             App.Setup()
             handlers.SettingsLayerReady({ component = { width = 400, height = 300 } })
-            local dropdown = views[1].tabs.pages[2].dropdowns[15]
+            local dropdown = Find.Under(Find.Tab(views[1], "Style"), "200m XP").dropdowns[1]
             for _, entry in ipairs(dropdown.options.entries) do
                 if entry.label == "Gold" then
                     dropdown.options.onChange(
@@ -114,7 +115,7 @@ describe("app", function()
         local views = FakeClient.InstallSettingsView()
         App.Setup()
         handlers.SettingsLayerReady({ component = { width = 400, height = 300 } })
-        local radio = views[1].tabs.pages[2].radios[1]
+        local radio = Find.Under(Find.Tab(views[1], "Style"), "Colour by").radio
         radio.options.onChange(radio, "category")
         assert.are.equal(1, #views)
         handlers.Logic()

@@ -266,11 +266,13 @@ end
 ---@field tabs table|nil the AddTabs group, with its entries, options and one FakeSettingsView page per entry
 ---@field options table|nil the options a SimpleView or collapse section was made with
 ---@field destroyed boolean
+---@field added table[] every title, text, dropdown, picker, radio and checkbox group, in order, as { kind, options, object }
 
 ---@param methods table
 ---@return table host a FakeSettingsView with those methods
 local function newSettingsHost(methods)
     return setmetatable({
+        added = {},
         titles = {},
         texts = {},
         shownTexts = {},
@@ -283,22 +285,37 @@ local function newSettingsHost(methods)
     }, { __index = methods })
 end
 
+---@param view FakeSettingsView
+---@param kind string
+---@param options any what the Add method was given
+---@param object any what it gave back, or the fake's record of it
+---@return any object
+local function note(view, kind, options, object)
+    table.insert(view.added, { kind = kind, options = options, object = object })
+    return object
+end
+
 local SECTION_METHODS = {
     AddTitle = function(view, text)
         table.insert(view.titles, text)
+        note(view, "title", text)
     end,
     AddText = function(view, textOrOptions)
         table.insert(view.texts, textOrOptions)
         local text =
             { content = type(textOrOptions) == "table" and textOrOptions.text or textOrOptions }
         table.insert(view.shownTexts, text)
-        return text
+        return note(view, "text", textOrOptions, text)
     end,
     AddCheckboxButton = function(view, choices, options)
-        table.insert(view.checkboxes, { choices = choices, options = options })
+        local group = { choices = choices, options = options }
+        table.insert(view.checkboxes, group)
+        note(view, "checkboxes", options, group)
     end,
     AddRadioButton = function(view, choices, options)
-        table.insert(view.radios, { choices = choices, options = options })
+        local group = { choices = choices, options = options }
+        table.insert(view.radios, group)
+        note(view, "radio", options, group)
     end,
     AddComboBox = function(view, options)
         local dropdown = {
@@ -314,7 +331,7 @@ local SECTION_METHODS = {
             end,
         }
         table.insert(view.dropdowns, dropdown)
-        return dropdown
+        return note(view, "dropdown", options, dropdown)
     end,
 }
 
@@ -368,7 +385,7 @@ function CONTENT_HOST_METHODS.AddColourPicker(view, options)
         end,
     }
     table.insert(view.pickers, picker)
-    return picker
+    return note(view, "picker", options, picker)
 end
 
 function CONTENT_HOST_METHODS.Destroy(view)
