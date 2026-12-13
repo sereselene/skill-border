@@ -2,6 +2,7 @@
 What the settings page shows: its tabs, their sections and rows, the named colours and the choices.
 ]]
 
+local LevelIcons = require("src/data/level_icons")
 local Styles = require("src/data/styles")
 local XpTable = require("src/data/xp_table")
 
@@ -154,6 +155,12 @@ local function colourSections(milestoneSettings, categorySettings)
 end
 
 ---@type Choice[]
+local iconChoices = { { label = "None", value = LevelIcons.NONE } }
+for _, icon in ipairs(LevelIcons.ICONS) do
+    table.insert(iconChoices, { label = icon.label, value = icon.id })
+end
+
+---@type Choice[]
 local styleChoices = {}
 for id, style in pairs(Styles.BY_ID) do
     table.insert(styleChoices, { label = style.name, value = id })
@@ -187,6 +194,14 @@ SettingsOptions.TABS = {
                         { label = "1 pixel in", value = 1 },
                         { label = "2 pixels in", value = 2 },
                     }),
+                },
+            },
+            {
+                heading = "Icons",
+                rows = {
+                    choiceRow("Max level", "maxLevelIcon", iconChoices),
+                    choiceRow("200m XP", "maxXpIcon", iconChoices),
+                    textRow("Max level is 120, or 150 for Invention. 200m XP replaces it."),
                 },
             },
         },

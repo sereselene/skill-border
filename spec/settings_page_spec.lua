@@ -166,7 +166,7 @@ describe("settings page", function()
     end
 
     local BUILT = {
-        { 2, 0, 1, 0, {}, 0 },
+        { 4, 0, 1, 0, {}, 0 },
         { 17, 15, 1, 0, {}, 1 },
         { 11, 10, 0, 0, {}, 0 },
     }
@@ -202,7 +202,7 @@ describe("settings page", function()
             assert.are.equal(1, #printed)
             assert.are.equal(1, printed[1]:find("Skill Border: Borders: ", 1, true))
             local expected = { table.unpack(BUILT) }
-            expected[BORDERS] = { 2, 0, 0, 0, {}, 0 }
+            expected[BORDERS] = { 4, 0, 0, 0, {}, 0 }
             assert.are.same(expected, builtCounts())
         end
     )
@@ -236,10 +236,16 @@ describe("settings page", function()
         return shownTexts
     end
 
-    it("orders Borders as Show borders at, then Border size with Thickness and Inset", function()
+    it("orders Borders as Show borders at, Border size, then Icons with its line", function()
         local borders = tab("Borders")
-        assert.are.same({ "Show borders at", "Border size" }, borders.titles)
-        assert.are.same({ "Thickness", "Inset" }, firstTexts(borders, #borders.texts))
+        assert.are.same({ "Show borders at", "Border size", "Icons" }, borders.titles)
+        assert.are.same({
+            "Thickness",
+            "Inset",
+            "Max level",
+            "200m XP",
+            "Max level is 120, or 150 for Invention. 200m XP replaces it.",
+        }, firstTexts(borders, #borders.texts))
         assert.are.equal(1, #borders.checkboxes)
         for row, choice in pairs({
             Thickness = { label = "3 pixels", key = "skill_border_border_thickness" },
@@ -248,6 +254,30 @@ describe("settings page", function()
             pick(under("Borders", row).dropdowns[1], choice.label)
             assert.is_not_nil(held[choice.key])
         end
+    end)
+
+    it("lists every icon shape and None under Icons, saving both choices by key", function()
+        for _, row in ipairs({ "Max level", "200m XP" }) do
+            local dropdown = under("Borders", row).dropdowns[1]
+            assert.are.same({
+                "Dragon",
+                "Flame",
+                "Gem",
+                "None",
+                "Skull",
+                "Sparkle",
+                "Star",
+                "Sword",
+                "Triskelion",
+            }, labels(dropdown))
+            assert.are.equal("None", shown(dropdown))
+        end
+        pick(under("Borders", "Max level").dropdowns[1], "Sparkle")
+        pick(under("Borders", "200m XP").dropdowns[1], "Dragon")
+        assert.are.same({ value = "sparkle" }, held.skill_border_max_level_icon)
+        assert.are.same({ value = "dragon" }, held.skill_border_max_xp_icon)
+        assert.are.same({ "sparkle", "dragon" }, { settings.maxLevelIcon, settings.maxXpIcon })
+        assert.spy(BorderLayer.MarkChanged).was_called(2)
     end)
 
     it("enables colour 2 on the Style tab live when Style changes there to Ombre", function()

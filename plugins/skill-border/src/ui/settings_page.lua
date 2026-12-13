@@ -4,11 +4,11 @@ The settings page beside Skill Border in the Plugin Hub: tabs of switches, choic
 
 local BorderLayer = require("src/ui/border_layer")
 local Choices = require("src/core/choices")
+local ClientIds = require("src/core/client_ids")
 local Colour = require("src/core/colour")
 local Safe = require("src/core/safe")
 local SavedSettings = require("src/core/saved_settings")
 local SettingsOptions = require("src/data/settings_options")
-local Whole = require("src/core/whole")
 
 local SettingsPage = {}
 
@@ -19,18 +19,10 @@ local NARROW_COLOUR_WIDTH = 90
 local CHOICE_WIDTH = 180
 local DESCRIPTION_COLOUR = Colour.Opaque(0xb8ae9c)
 
----@return integer|nil font nil, without an error, when the client doesn't have it
-local function fontNamed(name)
-    local found, font = pcall(function()
-        return id.Font[name]
-    end)
-    return found and Whole.Between(font, 0, math.maxinteger) or nil
-end
-
 ---@type integer|nil the first of 12, 11 and 13 point the client has, nil for PrettyUI's own font
-local DESCRIPTION_FONT = fontNamed("MUSEO_SANS_12PT_REGULAR")
-    or fontNamed("MUSEO_SANS_11PT_REGULAR")
-    or fontNamed("MUSEO_SANS_13PT_REGULAR")
+local DESCRIPTION_FONT = ClientIds.Find("Font", "MUSEO_SANS_12PT_REGULAR")
+    or ClientIds.Find("Font", "MUSEO_SANS_11PT_REGULAR")
+    or ClientIds.Find("Font", "MUSEO_SANS_13PT_REGULAR")
 
 local COLOUR_ENTRIES, COLOUR_BY_ID = Choices.Sorted(SettingsOptions.COLOUR_CHOICES)
 local CUSTOM_ID = assert(Choices.IdFor(COLOUR_BY_ID, SettingsOptions.CUSTOM_COLOUR))

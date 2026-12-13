@@ -21,6 +21,8 @@ local Whole = require("src/core/whole")
 ---@field milestonesShown table<MilestoneId, boolean>
 ---@field borderInset integer pixels
 ---@field borderThickness integer pixels
+---@field maxLevelIcon LevelIconId
+---@field maxXpIcon LevelIconId
 ---@field animation AnimationChoice
 ---@field milestonesAnimated table<MilestoneId, boolean>
 ---@field cardStyle CardStyleId

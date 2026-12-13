@@ -1,9 +1,11 @@
 --[[
-Turns a skill's milestone and category and the settings into the border and card to draw, using only the style data.
+Turns a skill's milestone and category and the settings into the border, card and icon to draw, using only the style data.
 ]]
 
 local CardStyles = require("src/data/card_styles")
+local ClientIds = require("src/core/client_ids")
 local Colour = require("src/core/colour")
+local LevelIcons = require("src/data/level_icons")
 local Milestones = require("src/core/milestones")
 local Styles = require("src/data/styles")
 
@@ -22,6 +24,7 @@ local Styles = require("src/data/styles")
 ---@field animation AnimationKind|nil nil when the border stays still
 ---@field cycle integer[]|nil 0xRRGGBBAA, colours 1, 2, 3 and 1 again
 ---@field card CardPaint|nil nil for Off, or while boosted or drained
+---@field icon integer|nil the virtual level icon's sprite id
 
 ---@class CardPaint
 ---@field colours integer[] 0xRRGGBBAA, none for no fill, one for a solid fill, two for a gradient
@@ -45,6 +48,16 @@ local CATEGORY_SOURCES = {
     cardColours = "categoryCardColours",
     cardColours2 = "categoryCardColours2",
 }
+local ICON_SETTING_BY_MILESTONE =
+    { ["120"] = "maxLevelIcon", ["150"] = "maxLevelIcon", ["200m"] = "maxXpIcon" }
+
+---@type table<string, table<LevelIconId, integer>> by icon setting, each sprite id the client has
+local SPRITE_IDS = { maxLevelIcon = {}, maxXpIcon = {} }
+for _, icon in ipairs(LevelIcons.ICONS) do
+    for setting, spriteIds in pairs(SPRITE_IDS) do
+        spriteIds[icon.id] = ClientIds.Find("Sprite", icon[setting])
+    end
+end
 
 ---@param source string a milestone or card colour setting's name
 ---@return integer rgb 0xRRGGBB, the category's when colouring by category
@@ -136,6 +149,16 @@ local function cardFor(settings, milestone, category, boostedOrDrained)
     }
 end
 
+---@param milestone MilestoneId the shown one
+---@return integer|nil spriteId nil for no icon, Invention's 120 not being its max level
+local function iconFor(settings, milestone, category)
+    local setting = ICON_SETTING_BY_MILESTONE[milestone]
+    if setting == nil or (milestone == "120" and category == "elite") then
+        return nil
+    end
+    return SPRITE_IDS[setting][settings[setting]]
+end
+
 ---@param milestone MilestoneId|nil the highest reached, painted as the highest ticked at or below it
 ---@param settings Settings
 ---@param category CategoryId
@@ -160,6 +183,7 @@ function Paint.ForMilestone(milestone, settings, category, boostedOrDrained)
         animation = animation,
         cycle = cycle,
         card = cardFor(settings, milestone, category, boostedOrDrained),
+        icon = iconFor(settings, milestone, category),
     }
 end
 

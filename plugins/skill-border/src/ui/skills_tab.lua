@@ -8,6 +8,7 @@ local INTERFACE_ID = 1466
 local TILE_CATEGORY = 0
 
 SkillsTab.CARD_LAYER = 2
+SkillsTab.TOP_LEVEL = 4
 SkillsTab.TILE_GRID = 7
 
 ---@return any|nil grid the tile grid, nil while the Skills tab isn't loaded

@@ -2,6 +2,7 @@
 Every setting: the key it's saved under, the values it accepts and its starting value.
 ]]
 
+local LevelIcons = require("src/data/level_icons")
 local Styles = require("src/data/styles")
 local XpTable = require("src/data/xp_table")
 
@@ -28,6 +29,11 @@ end
 
 local animatedByDefault = forEveryMilestone(false)
 animatedByDefault["200m"] = true
+
+local iconChoices = { [LevelIcons.NONE] = true }
+for _, icon in ipairs(LevelIcons.ICONS) do
+    iconChoices[icon.id] = true
+end
 
 ---@type table<string, SettingDefinition> by name in Settings
 SettingDefinitions.SETTINGS = {
@@ -127,6 +133,18 @@ SettingDefinitions.SETTINGS = {
         minimum = 1,
         maximum = 3,
         default = 1,
+    },
+    maxLevelIcon = {
+        key = "max_level_icon",
+        kind = "choice",
+        choices = iconChoices,
+        default = LevelIcons.NONE,
+    },
+    maxXpIcon = {
+        key = "max_xp_icon",
+        kind = "choice",
+        choices = iconChoices,
+        default = LevelIcons.NONE,
     },
     animation = {
         key = "animation",

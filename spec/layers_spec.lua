@@ -4,6 +4,7 @@ local APP_LAYER = 4
 local MODULES = {
     "src/app",
     "src/core/choices",
+    "src/core/client_ids",
     "src/core/colour",
     "src/core/milestones",
     "src/core/paint",
@@ -11,6 +12,7 @@ local MODULES = {
     "src/core/saved_settings",
     "src/core/skill_xp",
     "src/data/card_styles",
+    "src/data/level_icons",
     "src/data/setting_definitions",
     "src/data/settings_options",
     "src/data/skills",

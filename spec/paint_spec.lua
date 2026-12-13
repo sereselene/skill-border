@@ -1,4 +1,7 @@
 local FakeClient = require("spec/support/fake_client")
+
+FakeClient.InstallSprites("VTLVL_STATMAX_ICONS_6")
+
 local Paint = require("src/core/paint")
 local SavedSettings = require("src/core/saved_settings")
 local Styles = require("src/data/styles")
@@ -336,5 +339,47 @@ describe("paint", function()
             { colour = 0x654321ff, strength = 8, firstAlpha = 255, lastAlpha = 64 },
             Paint.ForMilestone("99", settings, "gathering").card.glow
         )
+    end)
+
+    ---@param milestone MilestoneId the highest reached
+    ---@param category CategoryId
+    ---@return integer|nil spriteId the icon painted
+    local function icon(milestone, category)
+        return Paint.ForMilestone(milestone, settings, category).icon
+    end
+
+    it("paints the gold icon at 120, or 150 for Invention, and the ice blue one at 200m", function()
+        assert.is_nil(icon("200m", "combat"))
+        settings.maxLevelIcon, settings.maxXpIcon = "sparkle", "dragon"
+        assert.is_nil(icon("110", "combat"))
+        assert.are.equal(14841, icon("120", "combat"))
+        assert.are.equal(14845, icon("200m", "combat"))
+        assert.is_nil(icon("120", "elite"))
+        assert.are.equal(14841, icon("150", "elite"))
+        assert.are.equal(14845, icon("200m", "elite"))
+        assert.are.equal(14841, Paint.ForMilestone("120", settings, "combat", true).icon)
+        settings.maxXpIcon = "none"
+        assert.is_nil(icon("200m", "combat"))
+    end)
+
+    it("paints the icon of the milestone a skill falls back to", function()
+        settings.maxLevelIcon, settings.maxXpIcon = "sparkle", "dragon"
+        settings.milestonesShown["200m"] = false
+        assert.are.equal(14841, icon("200m", "combat"))
+        assert.are.equal(14841, icon("200m", "elite"))
+        settings.milestonesShown["150"] = false
+        assert.is_nil(icon("200m", "elite"))
+        settings.milestonesShown["120"] = false
+        assert.is_nil(icon("200m", "combat"))
+    end)
+
+    it("paints each shape from its place in both sets, and none the client lacks", function()
+        local shapes =
+            { "dragon", "gem", "star", "skull", "sparkle", "sword", "flame", "triskelion" }
+        for index, shape in ipairs(shapes) do
+            settings.maxLevelIcon, settings.maxXpIcon = shape, shape
+            assert.are.equal(shape ~= "flame" and 14836 + index or nil, icon("120", "combat"))
+            assert.are.equal(14844 + index, icon("200m", "combat"))
+        end
     end)
 end)

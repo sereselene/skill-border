@@ -1,5 +1,5 @@
 --[[
-Stand ins for the client's Player, Event, PersistentDB, font names and Skills tab, so specs run outside the game.
+Stand ins for the client's Player, Event, PersistentDB, font and sprite names and Skills tab, so specs run outside the game.
 ]]
 
 local FakeClient = {}
@@ -61,6 +61,24 @@ function FakeClient.InstallFonts(fontByName)
     }
 end
 
+---@param missing string|nil a virtual level icon sprite the client doesn't have
+function FakeClient.InstallSprites(missing)
+    local spriteByName = {}
+    for index = 0, 7 do
+        spriteByName["VTLVL_STATMAX_ICONS_" .. index] = 14837 + index
+        spriteByName["VTLVL_STATMAX_ICONS2_" .. index] = 14845 + index
+    end
+    if missing then
+        spriteByName[missing] = nil
+    end
+    _G.id = _G.id or {}
+    _G.id.Sprite = setmetatable(spriteByName, {
+        __index = function()
+            return -1
+        end,
+    })
+end
+
 ---@return table<string, function> handlers each subscribed handler, by event name
 function FakeClient.InstallEvents()
     local handlers = {}
@@ -92,14 +110,24 @@ end
 ---@field number integer its place in the order canvases were made, from 1
 ---@field unknownReads string[] every field read that a canvas doesn't have, such as a card's xyGlobal
 
+---@class FakeSprite
+---@field number integer its place in the order sprites were made, from 1
+---@field spriteID integer|nil
+---@field clickthrough boolean|nil
+---@field position integer[]|nil in the card layer
+---@field size integer[]|nil
+---@field destroyed boolean
+
 ---@class FakeSkillsTab
 ---@field loaded boolean whether interface 1466 is loaded
 ---@field grid table the tile grid, with its place, size, scroll, visibility and screen position
 ---@field tiles table<integer, table> each tile by dynamic id, three to a row
 ---@field canvases FakeCanvas[] every canvas created, oldest first, each a child of the card layer after the cards
----@field cards table<integer, table> each card sprite's place and size by dynamic id, the same as the tile's, then each canvas
+---@field sprites FakeSprite[] every sprite created, oldest first, each a child of the card layer
+---@field cards table<integer, table> each card sprite's place and size by dynamic id, the same as the tile's, then each canvas and sprite
+---@field topLevels table<integer, table> each tile's top level number by dynamic id, 24 and 2 in from its card, 18 by 11
 ---@field layers table<integer, table> the static layers 2 to 7 in the tab parent, by static id, 7 being the grid
----@field moves any[] each MoveToFront in order, a layer as its static id and a canvas as "canvas" and its number
+---@field moves any[] each MoveToFront in order, a layer as its static id, a canvas as "canvas" and a sprite as "sprite", each with its number
 
 local CANVAS_METHODS = {
     SetPos = function(_canvas, _x, _y) end,
@@ -122,6 +150,17 @@ local CANVAS_METHODS = {
     Destroy = function(canvas)
         canvas.destroyed = true
     end,
+}
+
+local SPRITE_METHODS = {
+    SetPos = function(sprite, x, y)
+        sprite.position = { x, y }
+    end,
+    SetSize = CANVAS_METHODS.SetSize,
+    MoveToFront = function(sprite)
+        table.insert(sprite.moves, "sprite " .. sprite.number)
+    end,
+    Destroy = CANVAS_METHODS.Destroy,
 }
 
 ---@param canvas FakeCanvas
@@ -148,7 +187,16 @@ end
 
 ---@return FakeSkillsTab tab change its fields to change what the client reports
 function FakeClient.InstallSkillsTab()
-    local tab = { loaded = true, tiles = {}, canvases = {}, cards = {}, layers = {}, moves = {} }
+    local tab = {
+        loaded = true,
+        tiles = {},
+        canvases = {},
+        sprites = {},
+        cards = {},
+        topLevels = {},
+        layers = {},
+        moves = {},
+    }
     local function moveToFront(layer)
         table.insert(tab.moves, layer.staticID)
     end
@@ -173,11 +221,15 @@ function FakeClient.InstallSkillsTab()
         tab.tiles[tileId] = { width = 60, height = 27, xyGlobal = position }
         tab.cards[tileId] =
             { width = 60, height = 27, xyGlobal = { x = position.x, y = position.y } }
+        tab.topLevels[tileId] =
+            { width = 18, height = 11, xyGlobal = { x = position.x + 24, y = position.y + 2 } }
     end
     local componentByStaticId = setmetatable({ [1] = {} }, { __index = tab.layers })
-    local childrenByIds = { [2] = { [0] = tab.cards }, [7] = { [0] = tab.tiles } }
+    local childrenByIds =
+        { [2] = { [0] = tab.cards }, [4] = { [0] = tab.topLevels }, [7] = { [0] = tab.tiles } }
     _G.ui = {
         Canvas = "Canvas",
+        Sprite = "Sprite",
         Interfaces = {
             GetInterface = function(_interfaces, interfaceId)
                 return tab.loaded and interfaceId == 1466 and {} or nil
@@ -197,7 +249,22 @@ function FakeClient.InstallSkillsTab()
     }
     _G.prettyui = {
         NewComponent = function(componentType, parent, _componentIds)
-            assert(componentType == "Canvas" and parent == tab.layers[2])
+            assert(parent == tab.layers[2])
+            if componentType == "Sprite" then
+                local number = #tab.sprites + 1
+                local sprite = setmetatable({
+                    staticID = 2,
+                    categoryID = 0,
+                    dynamicID = 100 + number,
+                    number = number,
+                    moves = tab.moves,
+                    destroyed = false,
+                }, { __index = SPRITE_METHODS })
+                tab.sprites[number] = sprite
+                tab.cards[sprite.dynamicID] = sprite
+                return sprite
+            end
+            assert(componentType == "Canvas")
             local number = #tab.canvases + 1
             local canvas = setmetatable({
                 staticID = 2,

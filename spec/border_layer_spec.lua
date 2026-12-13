@@ -1,5 +1,8 @@
-local BorderLayer = require("src/ui/border_layer")
 local FakeClient = require("spec/support/fake_client")
+
+FakeClient.InstallSprites()
+
+local BorderLayer = require("src/ui/border_layer")
 local SavedSettings = require("src/core/saved_settings")
 
 describe("border layer", function()
@@ -807,5 +810,101 @@ describe("border layer", function()
         tab.grid.visibleGlobal = false
         tick(50)
         assert.are.equal(4, #tab.moves)
+    end)
+
+    ---@return table[] icons each sprite still there, as { x, y, width, height, sprite id }, sorted by place
+    local function icons()
+        local shown = {}
+        for _, sprite in ipairs(tab.sprites) do
+            if not sprite.destroyed then
+                local x, y = table.unpack(sprite.position)
+                local width, height = table.unpack(sprite.size)
+                table.insert(shown, { x, y, width, height, sprite.spriteID })
+            end
+        end
+        return byPlace(shown)
+    end
+
+    it("puts icons in the card layer in front of both canvases, right of the top level", function()
+        settings.maxLevelIcon, settings.maxXpIcon = "sparkle", "dragon"
+        milestones = { [0] = "120", [8] = "110", [14] = "200m", [26] = "120" }
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({ { 47, 32, 14, 13, 14841 }, { 167, 32, 14, 13, 14845 } }, icons())
+        assert.are.same({ "canvas 1", "canvas 2", "sprite 1", "sprite 2" }, tab.moves)
+        for _, sprite in ipairs(tab.sprites) do
+            assert.are.same({ 2, true }, { sprite.staticID, sprite.clickthrough })
+        end
+    end)
+
+    it("puts an icon at 42, 2 on a card whose top level can't be read, inside the card", function()
+        settings.maxLevelIcon = "gem"
+        milestones = { [0] = "120", [1] = "120", [2] = "120" }
+        tab.topLevels[0] = { width = 10, height = 11, xyGlobal = { x = 125, y = 133 } }
+        tab.topLevels[3] = { width = 18, height = 11, xyGlobal = { x = 145, y = 158 } }
+        tab.topLevels[6] = nil
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({
+            { 35, 33, 14, 13, 14838 },
+            { 47, 86, 14, 13, 14838 },
+            { 51, 58, 14, 13, 14838 },
+        }, icons())
+    end)
+
+    it("makes an icon only on a redraw, changing it there and removing it when it goes", function()
+        settings.maxLevelIcon = "sparkle"
+        milestones = { [0] = "120" }
+        tick(30)
+        settings.maxLevelIcon = "star"
+        tick(1)
+        assert.are.same({ { 47, 32, 14, 13, 14841 } }, icons())
+        BorderLayer.MarkChanged()
+        tab.grid.scrollY = 27
+        tab.cards[0].xyGlobal.y = 103
+        tab.topLevels[0].xyGlobal.y = 105
+        tick(1)
+        assert.are.same({ { 47, 5, 14, 13, 14839 } }, icons())
+        assert.are.equal(1, #tab.sprites)
+        milestones[0] = "110"
+        BorderLayer.MarkChanged()
+        tick(1)
+        assert.are.same({}, icons())
+        assert.are.equal(1, #tab.sprites)
+    end)
+
+    it("makes icons again after the card layer is rebuilt, in front of the new canvases", function()
+        settings.maxXpIcon = "dragon"
+        BorderLayer.Update(milestones, settings)
+        tab.canvases[1].destroyed, tab.canvases[2].destroyed = true, true
+        tab.sprites[1].destroyed = true
+        BorderLayer.Update(milestones, settings)
+        assert.are.same({ { 167, 32, 14, 13, 14845 } }, icons())
+        assert.are.same(
+            { "canvas 1", "canvas 2", "sprite 1", "canvas 3", "canvas 4", "sprite 2" },
+            tab.moves
+        )
+    end)
+
+    it("brings the icons back to the front after both canvases every 25 ticks", function()
+        settings.maxXpIcon = "dragon"
+        tick(25)
+        assert.are.same(
+            { "canvas 1", "canvas 2", "sprite 1", "canvas 1", "canvas 2", "sprite 1" },
+            tab.moves
+        )
+    end)
+
+    it("destroys the icons on shutdown, and forgets them when the tab interface goes", function()
+        settings.maxXpIcon = "dragon"
+        BorderLayer.Update(milestones, settings)
+        BorderLayer.Remove()
+        assert.is_true(tab.sprites[1].destroyed)
+        BorderLayer.Update(milestones, settings)
+        tab.loaded = false
+        BorderLayer.Update(milestones, settings)
+        tab.loaded = true
+        BorderLayer.Update(milestones, settings)
+        assert.is_false(tab.sprites[2].destroyed)
+        assert.are.equal(3, #tab.sprites)
+        assert.are.same(tab.sprites[2].position, tab.sprites[3].position)
     end)
 end)
