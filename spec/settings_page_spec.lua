@@ -168,7 +168,7 @@ describe("settings page", function()
     local BUILT = {
         { 4, 0, 1, 0, {}, 0 },
         { 17, 15, 1, 0, {}, 1 },
-        { 11, 10, 0, 0, {}, 0 },
+        { 12, 10, 0, 0, {}, 0 },
     }
 
     it("builds one row of tabs at the top, with no intro line and no tabs inside tabs", function()
@@ -832,13 +832,15 @@ describe("settings page", function()
         end
     end)
 
-    it("lays out Cards as Card style, the boosted line, then two colours a milestone", function()
+    it("lays out Cards as Card style and animation, the boosted line, then the colours", function()
         local cards = tab("Cards")
         local cardStyle = under("Cards", "Card style")
         assert.are.same({}, cards.titles)
         assert.are.same({
             "Card style",
             "The game's own card.",
+            "Card animation",
+            "The card stays still.",
             "A boosted or drained skill always shows the game's own card.",
             "99",
             "110",
@@ -865,6 +867,28 @@ describe("settings page", function()
         assert.are.same({ value = 0xd4a93c }, held.skill_border_card_colour_99)
         assert.are.same({ value = 0xd4a93c }, held.skill_border_card_colour_2_200m)
         assert.spy(BorderLayer.MarkChanged).was_called(3)
+    end)
+
+    it("offers Card animation on every Card style, never greyed out, saving each choice", function()
+        local choices = under("Cards", "Card animation").dropdowns[1]
+        assert.are.same({ "None", "Shimmer", "Twinkle" }, labels(choices))
+        assert.are.equal("None", shown(choices))
+        for _, style in ipairs({ "Off", "Solid", "Ombre", "Edge" }) do
+            pick(under("Cards", "Card style").dropdowns[1], style)
+            for label, case in pairs({
+                None = { "none", "The card stays still." },
+                Twinkle = { "twinkle", "Little white glints sparkle across the card." },
+                Shimmer = { "shimmer", "A bright sheen sweeps across the card every few seconds." },
+            }) do
+                local row = under("Cards", "Card animation")
+                assert.are_not.equal(true, row.dropdowns[1].disabled)
+                pick(row.dropdowns[1], label)
+                assert.are.same({ value = case[1] }, held.skill_border_card_animation)
+                assert.are.equal(case[1], settings.cardAnimation)
+                local description = under("Cards", "Card animation").description
+                assert.are.equal(case[2], description.object.content)
+            end
+        end
     end)
 
     ---@param colour1 boolean whether card colour 1 should be enabled

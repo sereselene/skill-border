@@ -421,6 +421,32 @@ describe("paint", function()
         )
     end)
 
+    it("animates a card at a ticked milestone on every Card style, Off included", function()
+        animateAt({ ["150"] = true })
+        for _, cardAnimation in ipairs({ "twinkle", "shimmer" }) do
+            settings.cardAnimation = cardAnimation
+            for _, cardStyle in ipairs({ "off", "solid", "ombre", "edge" }) do
+                settings.cardStyle = cardStyle
+                for _, row in ipairs(XpTable.MILESTONES) do
+                    local paint = assert(Paint.ForMilestone(row.milestone, settings, "elite"))
+                    local expected = row.milestone == "150" and cardAnimation or nil
+                    assert.are.equal(expected, paint.cardAnimation)
+                end
+            end
+        end
+    end)
+
+    it("animates no card for None or when boosted, and follows the shown milestone", function()
+        animateAt({ ["150"] = true })
+        settings.cardAnimation = "none"
+        assert.is_nil(Paint.ForMilestone("150", settings, "elite").cardAnimation)
+        settings.cardAnimation = "twinkle"
+        assert.is_nil(Paint.ForMilestone("150", settings, "elite", true).cardAnimation)
+        assert.is_nil(Paint.ForMilestone("200m", settings, "elite").cardAnimation)
+        settings.milestonesShown["200m"] = false
+        assert.are.equal("twinkle", Paint.ForMilestone("200m", settings, "elite").cardAnimation)
+    end)
+
     it("paints card colours 1 and 2 by the skill category when colouring by category", function()
         settings.cardStyle = "ombre"
         settings.colourBy = "category"

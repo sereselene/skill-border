@@ -1,6 +1,7 @@
 --[[
 Draws each skill's card, border and virtual level icon in the Skills tab's card layer, under the game's icons and numbers.
-Cards then still borders go on one canvas, redrawn only on a change, animated borders on one in front, and each level icon is a sprite in front of both.
+Cards then still borders go on one canvas, redrawn only on a change, card effects on one in front, animated borders on one in front of that,
+and each level icon is a sprite in front of all three.
 ]]
 
 local BorderAnimation = require("src/ui/border_animation")
@@ -19,6 +20,10 @@ local ICON_WIDTH = 14
 local ICON_HEIGHT = 13
 local ICON_LEFT = 42
 local ICON_TOP = 2
+local MAIN = 1
+local CARD_EFFECTS = 2
+local ANIMATION = 3
+local CANVAS_COUNT = 3
 
 ---@class LayerPart
 ---@field component any
@@ -27,8 +32,7 @@ local ICON_TOP = 2
 ---@field dynamicId integer
 
 ---@class BorderLayerState
----@field mainCanvas LayerPart|nil nil until the Skills tab is loaded
----@field animationCanvas LayerPart|nil
+---@field canvases LayerPart[] main, card effects and animation, back to front, none until the Skills tab is loaded
 ---@field iconByTileId table<integer, LayerPart> each level icon's sprite
 ---@field gridX integer|nil the tile grid's place, size and scroll at the last draw
 ---@field gridY integer|nil
@@ -44,7 +48,7 @@ local ICON_TOP = 2
 local layer
 
 local function resetLayer()
-    layer = { changed = true, boostedBySkillId = {}, iconByTileId = {}, ticks = 0 }
+    layer = { changed = true, boostedBySkillId = {}, canvases = {}, iconByTileId = {}, ticks = 0 }
 end
 
 local function exists(part)
@@ -71,26 +75,45 @@ local function newPart(componentType)
     }
 end
 
+---@param parts table<any, LayerPart>
+local function forget(parts)
+    for key in pairs(parts) do
+        parts[key] = nil
+    end
+end
+
 local function forgetParts()
-    layer.mainCanvas, layer.animationCanvas = nil, nil
-    for tileId in pairs(layer.iconByTileId) do
-        layer.iconByTileId[tileId] = nil
+    forget(layer.canvases)
+    forget(layer.iconByTileId)
+end
+
+---@param parts table<any, LayerPart>
+local function destroyAll(parts)
+    for _, part in pairs(parts) do
+        destroy(part)
     end
 end
 
 local function destroyParts()
-    destroy(layer.mainCanvas)
-    destroy(layer.animationCanvas)
-    for _, icon in pairs(layer.iconByTileId) do
-        destroy(icon)
-    end
+    destroyAll(layer.canvases)
+    destroyAll(layer.iconByTileId)
     forgetParts()
+end
+
+local function canvasesExist()
+    for index = 1, CANVAS_COUNT do
+        if not exists(layer.canvases[index]) then
+            return false
+        end
+    end
+    return true
 end
 
 local function createCanvases()
     destroyParts()
-    layer.mainCanvas = newPart(ui.Canvas)
-    layer.animationCanvas = newPart(ui.Canvas)
+    for index = 1, CANVAS_COUNT do
+        layer.canvases[index] = newPart(ui.Canvas)
+    end
     layer.changed = true
 end
 
@@ -155,9 +178,24 @@ local function placeIcon(grid, tileId, card, spriteId)
     icon.component:SetPos(grid.x + cardLeft + left, grid.y + cardTop + top)
 end
 
+---@param paint Paint
+---@param cards AnimatedTile[] added to when the card animates
+local function drawCard(canvas, origin, card, paint, cards)
+    local left, top = placeOf(card, origin)
+    if paint.card then
+        TileDrawing.DrawCard(canvas, left, top, card, paint.card)
+    end
+    if paint.cardAnimation then
+        local width, height = card.width, card.height
+        cards[#cards + 1] =
+            { left = left, top = top, width = width, height = height, paint = paint }
+    end
+end
+
 ---@param paint Paint|nil
+---@param cards AnimatedTile[] added to when the card animates
 ---@return AnimatedTile|nil tile where the skill's border goes, nil for none
-local function drawSkill(canvas, grid, tileId, paint)
+local function drawSkill(canvas, grid, tileId, paint, cards)
     local card = paint and SkillsTab.FindTilePart(SkillsTab.CARD_LAYER, tileId)
     placeIcon(grid, tileId, card, paint and paint.icon)
     local tile = paint and SkillsTab.FindTilePart(SkillsTab.TILE_GRID, tileId)
@@ -165,20 +203,21 @@ local function drawSkill(canvas, grid, tileId, paint)
         return nil
     end
     local origin = grid.xyGlobal
-    if paint.card and card then
-        local left, top = placeOf(card, origin)
-        TileDrawing.DrawCard(canvas, left, top, card, paint.card)
+    if card then
+        drawCard(canvas, origin, card, paint, cards)
     end
     local left, top = placeOf(tile, origin)
     return { left = left, top = top, width = tile.width, height = tile.height, paint = paint }
 end
 
 local function draw(grid, milestoneBySkillId, settings)
-    local canvas, animationCanvas = layer.mainCanvas.component, layer.animationCanvas.component
-    place(canvas, grid)
-    place(animationCanvas, grid)
+    local canvases = layer.canvases
+    for _, part in ipairs(canvases) do
+        place(part.component, grid)
+    end
+    local canvas = canvases[MAIN].component
     canvas:Clear()
-    local stillTiles, animatedTiles = {}, {}
+    local stillTiles, animatedTiles, animatedCards = {}, {}, {}
     for skillId, skill in pairs(Skills.BY_SKILL_ID) do
         local paint = Paint.ForMilestone(
             milestoneBySkillId[skillId],
@@ -186,7 +225,7 @@ local function draw(grid, milestoneBySkillId, settings)
             skill.category,
             layer.boostedBySkillId[skillId]
         )
-        local tile = drawSkill(canvas, grid, skill.tileId, paint)
+        local tile = drawSkill(canvas, grid, skill.tileId, paint, animatedCards)
         if tile then
             table.insert(tile.paint.animation and animatedTiles or stillTiles, tile)
         end
@@ -194,7 +233,12 @@ local function draw(grid, milestoneBySkillId, settings)
     for _, tile in ipairs(stillTiles) do
         TileDrawing.Draw(canvas, tile.left, tile.top, tile, tile.paint)
     end
-    BorderAnimation.Draw(animationCanvas, animatedTiles)
+    BorderAnimation.Draw(
+        canvases[ANIMATION].component,
+        animatedTiles,
+        canvases[CARD_EFFECTS].component,
+        animatedCards
+    )
 end
 
 local function checkBoosts()
@@ -213,8 +257,9 @@ local function check()
         return
     end
     layer.ticks = 0
-    layer.mainCanvas.component:MoveToFront()
-    layer.animationCanvas.component:MoveToFront()
+    for _, canvas in ipairs(layer.canvases) do
+        canvas.component:MoveToFront()
+    end
     for _, icon in pairs(layer.iconByTileId) do
         icon.component:MoveToFront()
     end
@@ -230,7 +275,7 @@ local function update(milestoneBySkillId, settings)
     if not grid.visibleGlobal then
         return
     end
-    if not (exists(layer.mainCanvas) and exists(layer.animationCanvas)) then
+    if not canvasesExist() then
         createCanvases()
     end
     check()

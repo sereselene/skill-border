@@ -291,6 +291,15 @@ SettingsOptions.TABS = {
                         ombre = "A smooth blend of two colours.",
                         edge = "The game's card, glowing in from its edges.",
                     }),
+                    choiceRow("Card animation", "cardAnimation", {
+                        { label = "None", value = "none" },
+                        { label = "Twinkle", value = "twinkle" },
+                        { label = "Shimmer", value = "shimmer" },
+                    }, {
+                        none = "The card stays still.",
+                        twinkle = "Little white glints sparkle across the card.",
+                        shimmer = "A bright sheen sweeps across the card every few seconds.",
+                    }),
                     textRow("A boosted or drained skill always shows the game's own card."),
                 },
             },

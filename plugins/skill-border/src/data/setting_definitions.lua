@@ -174,6 +174,12 @@ SettingDefinitions.SETTINGS = {
         choices = { off = true, solid = true, ombre = true, edge = true },
         default = "off",
     },
+    cardAnimation = {
+        key = "card_animation",
+        kind = "choice",
+        choices = { none = true, twinkle = true, shimmer = true },
+        default = "none",
+    },
     cardColours = {
         key = "card_colour",
         kind = "colour",

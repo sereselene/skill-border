@@ -25,6 +25,7 @@ local Styles = require("src/data/styles")
 ---@field cycle integer[]|nil 0xRRGGBBAA, the colours a cycle blends through, ending on the first
 ---@field light integer|nil 0xRRGGBBAA, colour 2 for a running light
 ---@field card CardPaint|nil nil for Off, or while boosted or drained
+---@field cardAnimation CardAnimationKind|nil nil when the card stays still, whatever its style
 ---@field icon integer|nil the virtual level icon's sprite id
 
 ---@class CardPaint
@@ -41,6 +42,7 @@ local SOLID = "solid"
 local GRADIENT = "gradient"
 local CHARGE = "charge"
 local BREATHE = "breathe"
+local NONE = "none"
 local COLOUR_1 = { { from = "milestoneColours" } }
 local BREATHING_GLOW = { colour = COLOUR_1[1], strength = 1, firstAlpha = 255, lastAlpha = 64 }
 local LIGHT_SOURCE = "milestoneColours2"
@@ -162,6 +164,15 @@ local function cardFor(settings, milestone, category, boostedOrDrained)
     }
 end
 
+---@return CardAnimationKind|nil
+local function cardAnimationFor(settings, milestone, boostedOrDrained)
+    local kind = settings.cardAnimation
+    if kind == NONE or boostedOrDrained or not settings.milestonesAnimated[milestone] then
+        return nil
+    end
+    return kind
+end
+
 ---@param milestone MilestoneId the shown one
 ---@return integer|nil spriteId nil for no icon, Invention's 120 not being its max level
 local function iconFor(settings, milestone, category)
@@ -196,6 +207,7 @@ function Paint.ForMilestone(milestone, settings, category, boostedOrDrained)
         cycle = cycleFor(settings, milestone, category, animation),
         light = lightFor(settings, milestone, category, animation),
         card = cardFor(settings, milestone, category, boostedOrDrained),
+        cardAnimation = cardAnimationFor(settings, milestone, boostedOrDrained),
         icon = iconFor(settings, milestone, category),
     }
 end

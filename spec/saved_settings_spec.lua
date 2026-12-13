@@ -66,6 +66,16 @@ describe("saved settings", function()
         end
     end)
 
+    it("loads each Card animation saved, None by default and for a bad value", function()
+        FakeClient.InstallDatabase({})
+        assert.are.equal("none", SavedSettings.Load().cardAnimation)
+        for _, animation in ipairs({ "none", "twinkle", "shimmer", "sparkle" }) do
+            FakeClient.InstallDatabase({ skill_border_card_animation = { value = animation } })
+            local loaded = animation == "sparkle" and "none" or animation
+            assert.are.equal(loaded, SavedSettings.Load().cardAnimation)
+        end
+    end)
+
     it("puts back the default for each bad value on its own", function()
         FakeClient.InstallDatabase({
             skill_border_style = { value = "sparkly" },

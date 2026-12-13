@@ -1,6 +1,7 @@
 --[[
 Animates the borders on their own canvas each Logic tick: a pulse fades the canvas, a flow moves each gradient along and a cycle steps through colours.
 Breathe grows and shrinks the glow, Charge is drawn in place of the still look, and any other effect is drawn over it.
+Animated cards get their effect on a canvas of their own behind, cleared once when none move.
 ]]
 
 local BorderEffects = require("src/ui/border_effects")
@@ -35,6 +36,9 @@ local FULLY_OPAQUE = 1
 ---@field canvas any|nil
 ---@field tiles AnimatedTile[]
 ---@field kind AnimationKind|nil nil when no tile moves
+---@field cardCanvas any|nil
+---@field cards AnimatedTile[] each animated card, its paint the skill's
+---@field cardKind CardAnimationKind|nil nil when no card moves
 ---@field tick integer Logic ticks
 
 ---@type BorderAnimationState
@@ -100,7 +104,7 @@ end
 
 local function drawTiles()
     local canvas, tiles, kind = animation.canvas, animation.tiles, animation.kind
-    local cycle, effect = Styles.CYCLES[kind], BorderEffects[kind]
+    local cycle, effect = Styles.CYCLES[kind], BorderEffects.ON_BORDER[kind]
     canvas:Clear()
     for index = 1, #tiles do
         local tile = tiles[index]
@@ -120,34 +124,51 @@ local function drawTiles()
     end
 end
 
+local function drawCards()
+    local canvas, cards = animation.cardCanvas, animation.cards
+    local effect = BorderEffects.ON_CARD[animation.cardKind]
+    canvas:Clear()
+    for index = 1, #cards do
+        effect(canvas, cards[index], animation.tick)
+    end
+end
+
 ---@param canvas any placed over the tile grid
 ---@param tiles AnimatedTile[] all moving the same way
-function BorderAnimation.Draw(canvas, tiles)
+---@param cardCanvas any placed over the tile grid, behind canvas
+---@param cards AnimatedTile[] all moving the same way, their paint the skill's
+function BorderAnimation.Draw(canvas, tiles, cardCanvas, cards)
     animation.canvas, animation.tiles = canvas, tiles
+    animation.cardCanvas, animation.cards = cardCanvas, cards
     animation.kind = tiles[1] and tiles[1].paint.animation
+    animation.cardKind = cards[1] and cards[1].paint.cardAnimation
     if animation.kind == FLOW then
         for _, tile in ipairs(tiles) do
             tile.loop = closedLoop(tile.paint.colours)
         end
     end
     drawTiles()
+    drawCards()
     canvas.alpha = opacity()
 end
 
 function BorderAnimation.Tick()
-    if animation.kind == nil then
+    if animation.kind == nil and animation.cardKind == nil then
         return
     end
     animation.tick = animation.tick + 1
     if animation.kind == PULSE then
         animation.canvas.alpha = opacity()
-    else
+    elseif animation.kind then
         drawTiles()
+    end
+    if animation.cardKind then
+        drawCards()
     end
 end
 
 function BorderAnimation.Reset()
-    animation = { tiles = {}, tick = 0 }
+    animation = { tiles = {}, cards = {}, tick = 0 }
 end
 
 BorderAnimation.Reset()

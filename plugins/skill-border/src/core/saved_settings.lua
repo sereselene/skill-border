@@ -26,6 +26,7 @@ local Whole = require("src/core/whole")
 ---@field animation AnimationChoice
 ---@field milestonesAnimated table<MilestoneId, boolean>
 ---@field cardStyle CardStyleId
+---@field cardAnimation "none"|CardAnimationKind
 ---@field cardColours table<MilestoneId, integer> 0xRRGGBB
 ---@field cardColours2 table<MilestoneId, integer> 0xRRGGBB
 ---@field categoryCardColours table<CategoryId, integer> 0xRRGGBB, used in place of the card colours by category

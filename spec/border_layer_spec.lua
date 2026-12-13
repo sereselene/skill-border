@@ -13,10 +13,15 @@ describe("border layer", function()
 
     ---@return table canvas the newest main canvas
     local function mainCanvas()
+        return tab.canvases[#tab.canvases - 2]
+    end
+
+    ---@return table canvas the newest card effect canvas, made just after the main one
+    local function cardEffectCanvas()
         return tab.canvases[#tab.canvases - 1]
     end
 
-    ---@return table canvas the newest animation canvas, made just after the main one
+    ---@return table canvas the newest animation canvas, made last
     local function animationCanvas()
         return tab.canvases[#tab.canvases]
     end
@@ -322,8 +327,9 @@ describe("border layer", function()
         tab.grid.width = 240
         BorderLayer.Update(milestones, settings)
         assert.are.equal(2, draws())
-        assert.are.same({ 240, 270 }, tab.canvases[1].size)
-        assert.are.same({ 240, 270 }, tab.canvases[2].size)
+        for index = 1, 3 do
+            assert.are.same({ 240, 270 }, tab.canvases[index].size)
+        end
         tab.grid.scrollY = 27
         BorderLayer.Update(milestones, settings)
         assert.are.equal(3, draws())
@@ -340,36 +346,60 @@ describe("border layer", function()
         assert.are.equal(2, draws())
     end)
 
-    it(
-        "makes both canvases in the card layer, each brought to the front, main then animation",
-        function()
-            BorderLayer.Update(milestones, settings)
-            BorderLayer.Update(milestones, settings)
-            assert.are.same({ "canvas 1", "canvas 2" }, tab.moves)
-            assert.are.same({ 2, 2 }, { tab.canvases[1].staticID, tab.canvases[2].staticID })
-            assert.are.equal(8, #rectangles(tab.canvases[1]))
-        end
-    )
+    local FIRST_CANVASES = { "canvas 1", "canvas 2", "canvas 3" }
+    local REMADE_CANVASES = { "canvas 4", "canvas 5", "canvas 6" }
 
-    it(
-        "makes both canvases again on the next tick when the card layer is rebuilt, and keeps animating",
-        function()
-            settings.style = "glow"
-            animateAt({ ["200m"] = true })
-            BorderLayer.Update(milestones, settings)
-            tab.canvases[1].destroyed, tab.canvases[2].destroyed = true, true
-            BorderLayer.Update(milestones, settings)
-            assert.are.same({ "canvas 1", "canvas 2", "canvas 3", "canvas 4" }, tab.moves)
-            assert.are.same(
-                strips({ { 0, 0, 60, 27, 1, 0xa7b0baff }, { 1, 1, 58, 25, 1, 0xa7b0ba99 } }),
-                rectangles(tab.canvases[3])
-            )
-            assert.are.equal(6 * 4, #rectangles(tab.canvases[4]))
-            local pulses = #tab.canvases[4].alphas
-            BorderLayer.Update(milestones, settings)
-            assert.are.equal(pulses + 1, #tab.canvases[4].alphas)
+    ---@param ... table each a list of moves, in turn
+    ---@return string[] moves all of them, in order
+    local function movesOf(...)
+        local moves = {}
+        for _, each in ipairs({ ... }) do
+            table.move(each, 1, #each, #moves + 1, moves)
         end
-    )
+        return moves
+    end
+
+    ---@param destroyed boolean
+    ---@param first integer the first of the three
+    local function canvasesDestroyed(destroyed, first)
+        for index = first, first + 2 do
+            assert.are.equal(destroyed, tab.canvases[index].destroyed)
+        end
+    end
+
+    ---@param first integer the first of the three
+    local function destroyCanvases(first)
+        for index = first, first + 2 do
+            tab.canvases[index].destroyed = true
+        end
+    end
+
+    it("makes three canvases in the card layer, main, card effects, then animation", function()
+        BorderLayer.Update(milestones, settings)
+        BorderLayer.Update(milestones, settings)
+        assert.are.same(FIRST_CANVASES, tab.moves)
+        for _, canvas in ipairs(tab.canvases) do
+            assert.are.equal(2, canvas.staticID)
+        end
+        assert.are.equal(8, #rectangles(tab.canvases[1]))
+    end)
+
+    it("makes the canvases again when the card layer is rebuilt, and keeps animating", function()
+        settings.style = "glow"
+        animateAt({ ["200m"] = true })
+        BorderLayer.Update(milestones, settings)
+        destroyCanvases(1)
+        BorderLayer.Update(milestones, settings)
+        assert.are.same(movesOf(FIRST_CANVASES, REMADE_CANVASES), tab.moves)
+        assert.are.same(
+            strips({ { 0, 0, 60, 27, 1, 0xa7b0baff }, { 1, 1, 58, 25, 1, 0xa7b0ba99 } }),
+            rectangles(tab.canvases[4])
+        )
+        assert.are.equal(6 * 4, #rectangles(tab.canvases[6]))
+        local pulses = #tab.canvases[6].alphas
+        BorderLayer.Update(milestones, settings)
+        assert.are.equal(pulses + 1, #tab.canvases[6].alphas)
+    end)
 
     it("draws on a new canvas when the tab interface unloads and loads again", function()
         BorderLayer.Update(milestones, settings)
@@ -377,22 +407,20 @@ describe("border layer", function()
         BorderLayer.Update(milestones, settings)
         tab.loaded = true
         BorderLayer.Update(milestones, settings)
-        assert.are.equal(4, #tab.canvases)
+        assert.are.equal(6, #tab.canvases)
         assert.are.equal(8, #rectangles())
-        assert.are.same({ "canvas 1", "canvas 2", "canvas 3", "canvas 4" }, tab.moves)
+        assert.are.same(movesOf(FIRST_CANVASES, REMADE_CANVASES), tab.moves)
     end)
 
-    it("destroys both canvases on shutdown, but not once the tab interface has gone", function()
+    it("destroys the canvases on shutdown, but not once the tab interface has gone", function()
         BorderLayer.Update(milestones, settings)
         BorderLayer.Remove()
-        assert.is_true(tab.canvases[1].destroyed)
-        assert.is_true(tab.canvases[2].destroyed)
+        canvasesDestroyed(true, 1)
         BorderLayer.Update(milestones, settings)
         local moves = #tab.moves
         tab.loaded = false
         BorderLayer.Remove()
-        assert.is_false(tab.canvases[3].destroyed)
-        assert.is_false(tab.canvases[4].destroyed)
+        canvasesDestroyed(false, 4)
         assert.are.equal(moves, #tab.moves)
     end)
 
@@ -975,6 +1003,197 @@ describe("border layer", function()
         end
     end)
 
+    ---@param kind string the Card animation picked, at 200m on Mining only
+    local function animateCard(kind)
+        settings.cardAnimation = kind
+        animateMining("default")
+    end
+
+    ---@param drawn table[] the card effect canvas's rectangles, five to a glint
+    ---@return integer[] alphas each glint's middle pixel's
+    local function cardGlintAlphas(drawn)
+        local alphas = {}
+        for first = 1, #drawn, 5 do
+            table.insert(alphas, drawn[first][5] & 0xff)
+        end
+        return alphas
+    end
+
+    ---@param edge integer the border's inset plus thickness
+    ---@return table[] edges Mining's card inside its border, as the one edge inside can check
+    local function insideMiningCard(edge)
+        return { { 120 + edge, edge, 60 - edge * 2, 27 - edge * 2 } }
+    end
+
+    it("clears the card effect canvas once and leaves it while no card animates", function()
+        runLight("comet")
+        tick(50)
+        local canvas = cardEffectCanvas()
+        local function untouched(clears)
+            return { clears, {}, {}, {} }
+        end
+        local drawn = { canvas.draws, canvas.rectangles, canvas.gradients, canvas.alphas }
+        assert.are.same(untouched(1), drawn)
+        settings.cardAnimation = "twinkle"
+        animateAt({})
+        BorderLayer.MarkChanged()
+        tick(50)
+        drawn = { canvas.draws, canvas.rectangles, canvas.gradients, canvas.alphas }
+        assert.are.same(untouched(2), drawn)
+    end)
+
+    it("draws card glints as pluses inside the border, a quarter of a life apart", function()
+        animateCard("twinkle")
+        for _, sizes in ipairs({ { 0, 1 }, { 2, 3 } }) do
+            settings.borderInset, settings.borderThickness = sizes[1], sizes[2]
+            BorderLayer.Remove()
+            local area, peaks, places = insideMiningCard(sizes[1] + sizes[2]), {}, {}
+            for at = 0, 439 do
+                tick(1)
+                local drawn = cardEffectCanvas().rectangles
+                for first = 1, #drawn, 5 do
+                    local x, y, _, _, colour = table.unpack(drawn[first])
+                    local half = 0xffffff00 | (colour & 0xff) // 2
+                    assert.are.same({
+                        { x, y, 1, 1, colour },
+                        { x - 1, y, 1, 1, half },
+                        { x + 1, y, 1, 1, half },
+                        { x, y - 1, 1, 1, half },
+                        { x, y + 1, 1, 1, half },
+                    }, { table.unpack(drawn, first, first + 4) })
+                    for index = first, first + 4 do
+                        assert.is_true(inside(drawn[index], area))
+                    end
+                    if colour == 0xffffffff then
+                        table.insert(peaks, at)
+                        places[at] = x .. "," .. y
+                    end
+                end
+            end
+            local each = { 6, 33, 61, 88 }
+            local expected = {}
+            for life = 0, 3 do
+                for _, at in ipairs(each) do
+                    table.insert(expected, at + life * 110)
+                end
+            end
+            assert.are.same(expected, peaks)
+            assert.are_not.equal(places[88], places[198])
+        end
+    end)
+
+    it("sweeps the sheen across the card in bands of 3 rows, clipped inside the border", function()
+        animateCard("shimmer")
+        ---@param band fun(row: integer): table|nil each band's rising or falling gradient, from row 0 down
+        ---@return table[] gradients the card's 9 bands, rows 1 to 25 in steps of 3, none for nil
+        local function bands(band)
+            local drawn = {}
+            for row = 0, 8 do
+                local top = math.max(row * 3, 1)
+                local gradient = band(row)
+                if gradient then
+                    gradient[2], gradient[4] = top, math.min(row * 3 + 3, 26) - top
+                    table.insert(drawn, gradient)
+                end
+            end
+            return drawn
+        end
+        local function sheenAt(ticks)
+            tick(ticks)
+            return cardEffectCanvas().gradients
+        end
+        assert.are.same({}, sheenAt(1))
+        local entering = { 0x1c, 0x39, 0x56, 0x73 }
+        local atTick4 = bands(function(row)
+            local alpha = entering[row - 4]
+            return alpha and { 121, 0, row - 4, 0, 0xffffff00 | alpha, 0xffffff00 }
+        end)
+        assert.are.same(atTick4, sheenAt(4))
+        local rising = bands(function(row)
+            return { 137 + row, 0, 8, 0, 0xffffff00, 0xffffffe6 }
+        end)
+        local atTick33 = {}
+        for _, gradient in ipairs(rising) do
+            local x, y, _, height = table.unpack(gradient)
+            table.insert(atTick33, gradient)
+            table.insert(atTick33, { x + 8, y, 8, height, 0xffffffe6, 0xffffff00 })
+        end
+        assert.are.same(atTick33, sheenAt(29))
+        local leaving = { 0xe6, 0xc9, 0xac, 0x8f, 0x73, 0x56, 0x39, 0x1c }
+        local atTick60 = bands(function(row)
+            local alpha = leaving[row + 1]
+            return alpha and { 171 + row, 0, 8 - row, 0, 0xffffff00, 0xffffff00 | alpha }
+        end)
+        assert.are.same(atTick60, sheenAt(27))
+        tick(6)
+        for _ = 67, 149 do
+            assert.are.same({}, sheenAt(1))
+        end
+    end)
+
+    it("keeps the card's sheen inside the border at any size, none from tick 67", function()
+        animateCard("shimmer")
+        for _, sizes in ipairs({ { 0, 1 }, { 2, 3 } }) do
+            settings.borderInset, settings.borderThickness = sizes[1], sizes[2]
+            BorderLayer.Remove()
+            local area, litTicks = insideMiningCard(sizes[1] + sizes[2]), 0
+            for at = 0, 149 do
+                tick(1)
+                local drawn = cardEffectCanvas().gradients
+                for _, gradient in ipairs(drawn) do
+                    assert.is_true(inside(gradient, area) and at < 67)
+                end
+                litTicks = litTicks + (#drawn > 0 and 1 or 0)
+            end
+            assert.is_true(litTicks > 50)
+        end
+    end)
+
+    it("animates the card on every Card style while ticked, and not while boosted", function()
+        for _, cardStyle in ipairs({ "off", "solid", "ombre", "edge" }) do
+            settings.cardStyle = cardStyle
+            animateCard("shimmer")
+            BorderLayer.Remove()
+            tick(34)
+            assert.is_true(#cardEffectCanvas().gradients > 0)
+        end
+        player.boostBySkillId[14] = 2
+        tick(25)
+        assert.are.same({}, cardEffectCanvas().gradients)
+        player.boostBySkillId[14] = nil
+        tick(25)
+        assert.is_true(#cardEffectCanvas().gradients > 0)
+        animateAt({ ["150"] = true })
+        BorderLayer.MarkChanged()
+        tick(1)
+        assert.are.same({}, cardEffectCanvas().gradients)
+    end)
+
+    it("draws card effects on the middle canvas, never fading with a pulsing border", function()
+        settings.style = "glow"
+        animateCard("twinkle")
+        assert.are.same({}, litAfter(89, WHITE))
+        assert.are.same({ 0xff }, cardGlintAlphas(tab.canvases[2].rectangles))
+        assert.are.same({}, tab.canvases[2].alphas)
+        assert.is_true(#tab.canvases[3].alphas > 50)
+    end)
+
+    it("times card glints and sweeps the card's sheen exactly as the border's", function()
+        animateMining("twinkle")
+        settings.cardAnimation = "twinkle"
+        for _ = 0, 219 do
+            local border = glintAlphas(litAfter(1, WHITE))
+            assert.are.same(border, cardGlintAlphas(cardEffectCanvas().rectangles))
+        end
+        BorderLayer.Remove()
+        settings.animation, settings.cardAnimation = "shimmer", "shimmer"
+        tick(34)
+        local border, card = gradients(animationCanvas()), cardEffectCanvas().gradients
+        local lefts = { 137, 145, 145, 153 }
+        assert.are.same(lefts, { border[1][1], border[2][1], border[3][1], border[4][1] })
+        assert.are.same(lefts, { card[1][1], card[2][1], card[17][1], card[18][1] })
+    end)
+
     it("draws a hidden 200m as 120 and a hidden 99 as nothing, even when animated", function()
         settings.style = "glow"
         settings.milestonesShown["99"] = false
@@ -1153,15 +1372,15 @@ describe("border layer", function()
         assert.are.same(SOLID_CARDS, (cardsThenBorders(2)))
     end)
 
-    it("brings both canvases back to the front every 25 ticks, only while shown", function()
+    it("brings the canvases back to the front in order every 25 ticks, only while shown", function()
         BorderLayer.Update(milestones, settings)
         tick(23)
-        assert.are.same({ "canvas 1", "canvas 2" }, tab.moves)
+        assert.are.same(FIRST_CANVASES, tab.moves)
         tick(1)
-        assert.are.same({ "canvas 1", "canvas 2", "canvas 1", "canvas 2" }, tab.moves)
+        assert.are.same(movesOf(FIRST_CANVASES, FIRST_CANVASES), tab.moves)
         tab.grid.visibleGlobal = false
         tick(50)
-        assert.are.equal(4, #tab.moves)
+        assert.are.equal(6, #tab.moves)
     end)
 
     ---@return table[] icons each sprite still there, as { x, y, width, height, what was set as its sprite }, sorted by place
@@ -1177,12 +1396,12 @@ describe("border layer", function()
         return byPlace(shown)
     end
 
-    it("puts icons in the card layer in front of both canvases, right of the top level", function()
+    it("puts icons in the card layer in front of the canvases, right of the top level", function()
         settings.maxLevelIcon, settings.maxXpIcon = "sparkle", "dragon"
         milestones = { [0] = "120", [8] = "110", [14] = "200m", [26] = "120" }
         BorderLayer.Update(milestones, settings)
         assert.are.same({ { 47, 32, 14, 13, 14841 }, { 167, 32, 14, 13, 14845 } }, icons())
-        assert.are.same({ "canvas 1", "canvas 2", "sprite 1", "sprite 2" }, tab.moves)
+        assert.are.same(movesOf(FIRST_CANVASES, { "sprite 1", "sprite 2" }), tab.moves)
         for _, sprite in ipairs(tab.sprites) do
             assert.are.same({ 2, true }, { sprite.staticID, sprite.clickthrough })
         end
@@ -1226,23 +1445,21 @@ describe("border layer", function()
     it("makes icons again after the card layer is rebuilt, in front of the new canvases", function()
         settings.maxXpIcon = "dragon"
         BorderLayer.Update(milestones, settings)
-        tab.canvases[1].destroyed, tab.canvases[2].destroyed = true, true
+        destroyCanvases(1)
         tab.sprites[1].destroyed = true
         BorderLayer.Update(milestones, settings)
         assert.are.same({ { 167, 32, 14, 13, 14845 } }, icons())
         assert.are.same(
-            { "canvas 1", "canvas 2", "sprite 1", "canvas 3", "canvas 4", "sprite 2" },
+            movesOf(FIRST_CANVASES, { "sprite 1" }, REMADE_CANVASES, { "sprite 2" }),
             tab.moves
         )
     end)
 
-    it("brings the icons back to the front after both canvases every 25 ticks", function()
+    it("brings the icons back to the front after the canvases every 25 ticks", function()
         settings.maxXpIcon = "dragon"
         tick(25)
-        assert.are.same(
-            { "canvas 1", "canvas 2", "sprite 1", "canvas 1", "canvas 2", "sprite 1" },
-            tab.moves
-        )
+        local each = movesOf(FIRST_CANVASES, { "sprite 1" })
+        assert.are.same(movesOf(each, each), tab.moves)
     end)
 
     it("destroys the icons on shutdown, and forgets them when the tab interface goes", function()

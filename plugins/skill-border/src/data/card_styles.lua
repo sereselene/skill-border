@@ -3,6 +3,7 @@ Every card style as data: what fills the card, and what glows in from its edges.
 ]]
 
 ---@alias CardStyleId "off"|"solid"|"ombre"|"edge"
+---@alias CardAnimationKind "twinkle"|"shimmer"
 
 ---@class CardLook
 ---@field colours ColourRef[] none for no fill, one for a solid fill, two for a gradient
