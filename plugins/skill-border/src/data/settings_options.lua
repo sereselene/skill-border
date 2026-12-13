@@ -229,6 +229,8 @@ SettingsOptions.TABS = {
                         { label = "Rainbow", value = "rainbow" },
                         { label = "Charge", value = "charge" },
                         { label = "Breathe", value = "breathe" },
+                        { label = "Twinkle", value = "twinkle" },
+                        { label = "Shimmer", value = "shimmer" },
                     }, {
                         default = "Each style moves its own way.",
                         colourPulse = "Fades through colours 1, 2 and 3.",
@@ -238,6 +240,8 @@ SettingsOptions.TABS = {
                         rainbow = "The whole border fades through the colours of the rainbow.",
                         charge = "The border draws itself round in colour 1, holds, then fades and starts again.",
                         breathe = "A glow in colour 1 grows and shrinks inside the border.",
+                        twinkle = "Little white glints sparkle along the border at random.",
+                        shimmer = "A bright sheen sweeps across the border every few seconds.",
                     }),
                 },
             },

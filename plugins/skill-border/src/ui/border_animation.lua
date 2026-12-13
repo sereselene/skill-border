@@ -1,8 +1,9 @@
 --[[
 Animates the borders on their own canvas each Logic tick: a pulse fades the canvas, a flow moves each gradient along and a cycle steps through colours.
-Charge draws the border round, Breathe grows and shrinks the glow, and a light runs round over the still look.
+Breathe grows and shrinks the glow, Charge is drawn in place of the still look, and any other effect is drawn over it.
 ]]
 
+local BorderEffects = require("src/ui/border_effects")
 local Colour = require("src/core/colour")
 local Styles = require("src/data/styles")
 local TileDrawing = require("src/ui/tile_drawing")
@@ -17,16 +18,10 @@ local PULSE_TICKS = 100
 local PULSE_LOWEST_OPACITY = 0.4
 local FLOW_TICKS = 150
 local FLOW_SEGMENTS = 12
-local CHARGE_TICKS = 150
-local CHARGE_FRAME_ALPHA = 64
-local CHARGE_FULL_AT = 82
-local CHARGE_FADE_FROM = 120
-local CHARGE_FADE_TO = 149
 local BREATHE_TICKS = 120
 local BREATHE_FEWEST_LINES = 1
 local BREATHE_MOST_LINES = 6
 local FULLY_OPAQUE = 1
-local OPAQUE_ALPHA = 255
 
 ---@class AnimatedTile
 ---@field left integer on the canvas
@@ -103,46 +98,9 @@ local function fillBreathingGlow(tile)
     assert(tile.paint.glow).strength = math.floor(lines + 0.5)
 end
 
-local function drawCharge(canvas, tile)
-    local paint = tile.paint
-    local lap = TileDrawing.Lap(tile, paint)
-    if lap == nil then
-        return
-    end
-    local left, top, colour = tile.left, tile.top, paint.colours[1]
-    local tick, fadeTicks = animation.tick % CHARGE_TICKS, CHARGE_FADE_TO - CHARGE_FADE_FROM
-    local length = math.min(lap * tick // CHARGE_FULL_AT, lap)
-    local alpha = OPAQUE_ALPHA * math.min(CHARGE_FADE_TO - tick, fadeTicks) // fadeTicks
-    local frame = Colour.WithAlpha(colour, CHARGE_FRAME_ALPHA)
-    local stretch = Colour.WithAlpha(colour, alpha)
-    TileDrawing.AddStretch(canvas, left, top, tile, paint, 0, lap, frame)
-    TileDrawing.AddStretch(canvas, left, top, tile, paint, 0, length, stretch)
-end
-
----@param look LightLook
-local function drawLight(canvas, tile, look)
-    local paint = tile.paint
-    local lap = TileDrawing.Lap(tile, paint)
-    if lap == nil then
-        return
-    end
-    local left, top, light = tile.left, tile.top, assert(paint.light)
-    local spacing = look.spacing or lap / assert(look.copies)
-    local place = animation.tick % look.ticks * (look.spacing or lap) // look.ticks
-    for copy = 0, math.ceil(lap / spacing) - 1 do
-        local start = place + math.floor(copy * spacing)
-        for index = 1, #look.parts do
-            local part = look.parts[index]
-            local colour = Colour.WithAlpha(light, part.alpha)
-            TileDrawing.AddStretch(canvas, left, top, tile, paint, start, part.length, colour)
-            start = start + part.length
-        end
-    end
-end
-
 local function drawTiles()
     local canvas, tiles, kind = animation.canvas, animation.tiles, animation.kind
-    local cycle, light = Styles.CYCLES[kind], Styles.LIGHTS[kind]
+    local cycle, effect = Styles.CYCLES[kind], BorderEffects[kind]
     canvas:Clear()
     for index = 1, #tiles do
         local tile = tiles[index]
@@ -153,13 +111,11 @@ local function drawTiles()
         elseif kind == BREATHE then
             fillBreathingGlow(tile)
         end
-        if kind == CHARGE then
-            drawCharge(canvas, tile)
-        else
+        if kind ~= CHARGE then
             TileDrawing.Draw(canvas, tile.left, tile.top, tile, tile.paint)
         end
-        if light then
-            drawLight(canvas, tile, light)
+        if effect then
+            effect(canvas, tile, animation.tick)
         end
     end
 end

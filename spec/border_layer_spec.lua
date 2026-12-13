@@ -639,12 +639,13 @@ describe("border layer", function()
     end
 
     ---@param ticks integer how many more to tick first
-    ---@return table[] lit the animation canvas's rectangles in the light's colour, in the order drawn
-    local function litAfter(ticks)
+    ---@param rgb integer|nil 0xRRGGBB, the light's when nil
+    ---@return table[] lit the animation canvas's rectangles in that colour, in the order drawn
+    local function litAfter(ticks, rgb)
         tick(ticks)
         local found = {}
         for _, rectangle in ipairs(animationCanvas().rectangles) do
-            if rectangle[5] >> 8 == LIGHT then
+            if rectangle[5] >> 8 == (rgb or LIGHT) then
                 table.insert(found, rectangle)
             end
         end
@@ -797,6 +798,181 @@ describe("border layer", function()
         BorderLayer.MarkChanged()
         tick(1)
         assert.are.same(glowing({ 0x99, 0x7c, 0x60, 0x43, 0x26 }), rectangles())
+    end)
+
+    local WHITE = 0xffffff
+
+    ---@param lit table[] white rectangles, three to a glint
+    ---@return integer[] alphas each glint's middle pixel's
+    local function glintAlphas(lit)
+        local alphas = {}
+        for index = 2, #lit, 3 do
+            table.insert(alphas, lit[index][5] & 0xff)
+        end
+        return alphas
+    end
+
+    it("brightens a glint from tick 77 of its 110, to full at 88, and out by 99", function()
+        animateMining("twinkle")
+        local glints = {
+            { at = 0, alphas = { 0x73 } },
+            { at = 77, alphas = {} },
+            { at = 83, alphas = { 0x8b } },
+            { at = 88, alphas = { 0xff } },
+            { at = 94, alphas = { 0x73 } },
+            { at = 99, alphas = {} },
+            { at = 110, alphas = { 0x73 } },
+        }
+        local last = -1
+        for _, glint in ipairs(glints) do
+            assert.are.same(glint.alphas, glintAlphas(litAfter(glint.at - last, WHITE)))
+            last = glint.at
+        end
+    end)
+
+    it("staggers the 4 glints a quarter of a life apart, each in its own place", function()
+        animateMining("twinkle")
+        local places, count = {}, 0
+        for _, ticks in ipairs({ 7, 27, 28, 27 }) do
+            local lit = litAfter(ticks, WHITE)
+            assert.are.same({ 0xff }, glintAlphas(lit))
+            local place = lit[2][1] .. "," .. lit[2][2]
+            count = count + (places[place] and 0 or 1)
+            places[place] = true
+        end
+        assert.are.equal(4, count)
+    end)
+
+    ---@param rectangle table its AddRectangle or AddGradientH arguments
+    ---@param edges table[] each edge as { x, y, width, height }
+    ---@return boolean inside whether the rectangle lies within one edge
+    local function inside(rectangle, edges)
+        local x, y, width, height = table.unpack(rectangle)
+        for _, edge in ipairs(edges) do
+            local right, bottom = edge[1] + edge[3], edge[2] + edge[4]
+            if x >= edge[1] and y >= edge[2] and x + width <= right and y + height <= bottom then
+                return true
+            end
+        end
+        return false
+    end
+
+    it("draws a glint as 3 pixels along the border, the ends at half the middle's alpha", function()
+        animateMining("twinkle")
+        local lit = litAfter(89, WHITE)
+        assert.are.same({ 0x7f, 0xff, 0x7f }, {
+            lit[1][5] & 0xff,
+            lit[2][5] & 0xff,
+            lit[3][5] & 0xff,
+        })
+        for index, pixel in ipairs(lit) do
+            assert.are.same({ 1, 1 }, { pixel[3], pixel[4] })
+            assert.is_true(inside(pixel, MINING_EDGES))
+            local before = lit[index - 1] or { pixel[1] - 1, pixel[2] }
+            assert.are.equal(1, math.abs(pixel[1] - before[1]) + math.abs(pixel[2] - before[2]))
+        end
+    end)
+
+    it("moves each glint somewhere new each life, the same way every time", function()
+        animateMining("twinkle")
+        local first, second = litAfter(89, WHITE), litAfter(110, WHITE)
+        assert.are.equal(3, #second)
+        assert.are_not.same(first, second)
+        BorderLayer.Remove()
+        assert.are.same(first, litAfter(89, WHITE))
+        assert.are.same(second, litAfter(110, WHITE))
+    end)
+
+    ---@param ticks integer how many more to tick first
+    ---@return table[] sheen the animation canvas's gradients, then its white rectangles
+    local function sheenAfter(ticks)
+        local sides = litAfter(ticks, WHITE)
+        return { gradients(animationCanvas()), sides }
+    end
+
+    it("sweeps a sheen slanted 1 right per 3 down across the border in 67 of 150 ticks", function()
+        animateMining("shimmer")
+        local none = { {}, {} }
+        assert.are.same(none, sheenAfter(1))
+        assert.are.same({
+            { { 120, 26, 5, 1, 0xffffff8f, 0xffffff00 } },
+            { { 120, 12, 1, 14, 0xffffff1c } },
+        }, sheenAfter(4))
+        local atTick33 = {
+            {
+                { 137, 0, 8, 1, 0xffffff00, 0xffffffe6 },
+                { 145, 0, 8, 1, 0xffffffe6, 0xffffff00 },
+                { 145, 26, 8, 1, 0xffffff00, 0xffffffe6 },
+                { 153, 26, 8, 1, 0xffffffe6, 0xffffff00 },
+            },
+            {},
+        }
+        assert.are.same(atTick33, sheenAfter(29))
+        assert.are.same({
+            {
+                { 171, 0, 8, 1, 0xffffff00, 0xffffffe6 },
+                { 179, 0, 1, 1, 0xffffffe6, 0xffffffc9 },
+                { 179, 26, 1, 1, 0xffffff00, 0xffffff1c },
+            },
+            { { 179, 1, 1, 25, 0xffffff73 } },
+        }, sheenAfter(27))
+        assert.are.same(none, sheenAfter(7))
+        assert.are.same(none, sheenAfter(33))
+        assert.are.same(atTick33, sheenAfter(83))
+    end)
+
+    it("lights only the border's pixels at any Thickness and Inset, none from tick 67", function()
+        animateMining("shimmer")
+        for _, sizes in ipairs({ { 0, 1 }, { 2, 3 } }) do
+            local inset, thickness = sizes[1], sizes[2]
+            settings.borderInset, settings.borderThickness = inset, thickness
+            BorderLayer.Remove()
+            local x, width, height = 120 + inset, 60 - inset * 2, 27 - inset * 2
+            local side = height - thickness * 2
+            local edges = {
+                { x, inset, width, thickness },
+                { x, inset + height - thickness, width, thickness },
+                { x, inset + thickness, thickness, side },
+                { x + width - thickness, inset + thickness, thickness, side },
+            }
+            local litTicks = 0
+            for at = 0, 149 do
+                local drawn = sheenAfter(1)
+                table.move(drawn[2], 1, #drawn[2], #drawn[1] + 1, drawn[1])
+                for _, lit in ipairs(drawn[1]) do
+                    assert.is_true(inside(lit, edges) and at < 67)
+                end
+                litTicks = litTicks + (#drawn[1] > 0 and 1 or 0)
+            end
+            assert.is_true(litTicks > 50)
+        end
+    end)
+
+    it("draws the still look of Original and Mastery under Twinkle and Shimmer", function()
+        milestones = { [14] = "200m" }
+        for _, style in ipairs({ "solid", "mastery" }) do
+            for _, kind in ipairs({ "twinkle", "shimmer" }) do
+                settings.style, settings.animation = style, "default"
+                animateAt({})
+                BorderLayer.MarkChanged()
+                tick(1)
+                local still, stillGradients = rectangles(), gradients()
+                BorderLayer.Remove()
+                animateMining(kind)
+                tick(34)
+                local canvas, stillCount = animationCanvas(), #stillGradients
+                local drawn, drawnGradients = canvas.rectangles, canvas.gradients
+                assert.are.same(still, byPlace({ table.unpack(drawn, 1, #still) }))
+                local under = { gradients = { table.unpack(drawnGradients, 1, stillCount) } }
+                assert.are.same(stillGradients, gradients(under))
+                local effect = { table.unpack(drawn, #still + 1) }
+                table.move(drawnGradients, stillCount + 1, #drawnGradients, #effect + 1, effect)
+                assert.is_true(#effect > 0)
+                for _, lit in ipairs(effect) do
+                    assert.are.equal(WHITE, lit[#lit] >> 8)
+                end
+            end
+        end
     end)
 
     it("draws a hidden 200m as 120 and a hidden 99 as nothing, even when animated", function()

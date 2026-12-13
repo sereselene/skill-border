@@ -5,7 +5,7 @@ Every border style as data: the name players see, and the look at each milestone
 ---@alias FillKind "solid"|"gradient"
 ---@alias CycleKind "cycle"|"rainbow"
 ---@alias LightKind "comet"|"chase"|"twin"
----@alias AnimationKind "pulse"|"flow"|"charge"|"breathe"|CycleKind|LightKind
+---@alias AnimationKind "pulse"|"flow"|"charge"|"breathe"|"twinkle"|"shimmer"|CycleKind|LightKind
 ---@alias ColourSource "milestoneColours"|"milestoneColours2"|"milestoneColours3"|"cardColours"|"cardColours2"
 
 ---@class ColourRef

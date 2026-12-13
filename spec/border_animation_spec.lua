@@ -3,10 +3,11 @@ local BorderAnimation = require("src/ui/border_animation")
 describe("border animation", function()
     local function noop() end
 
-    it("allocates nothing on a tick of a light, Rainbow, Charge or Breathe", function()
+    it("allocates nothing a tick in lights, Rainbow, Charge, Breathe, Twinkle, Shimmer", function()
         local canvas = { Clear = noop, AddRectangle = noop, AddGradientH = noop }
         ---@type AnimationKind[]
-        local animations = { "comet", "chase", "twin", "rainbow", "charge", "breathe" }
+        local animations =
+            { "comet", "chase", "twin", "rainbow", "charge", "breathe", "twinkle", "shimmer" }
         for _, animation in ipairs(animations) do
             ---@type Paint
             local paint = {

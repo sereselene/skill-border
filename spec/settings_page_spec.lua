@@ -312,7 +312,9 @@ describe("settings page", function()
             "Comet",
             "Default",
             "Rainbow",
+            "Shimmer",
             "Twin comets",
+            "Twinkle",
         }, labels(animation))
         assert.are.equal("Default", shown(animation))
         assert.are.equal(1, #style.radios)
@@ -608,6 +610,8 @@ describe("settings page", function()
             Rainbow = "The whole border fades through the colours of the rainbow.",
             Charge = "The border draws itself round in colour 1, holds, then fades and starts again.",
             Breathe = "A glow in colour 1 grows and shrinks inside the border.",
+            Twinkle = "Little white glints sparkle along the border at random.",
+            Shimmer = "A bright sheen sweeps across the border every few seconds.",
         }) do
             pickIn("Animation", label)
             assert.are.equal(description, under("Style", "Animation").description.object.content)
@@ -662,8 +666,14 @@ describe("settings page", function()
         assert.are.equal(1, #views)
     end)
 
-    it("greys out colours 2 and 3 for Rainbow, Charge and Breathe, and saves each", function()
-        for label, value in pairs({ Rainbow = "rainbow", Charge = "charge", Breathe = "breathe" }) do
+    it("greys out colours 2 and 3 for Rainbow, Charge, Breathe, Twinkle and Shimmer", function()
+        for label, value in pairs({
+            Rainbow = "rainbow",
+            Charge = "charge",
+            Breathe = "breathe",
+            Twinkle = "twinkle",
+            Shimmer = "shimmer",
+        }) do
             pickIn("Animation", label)
             assertColoursEnabled(false, false)
             assert.are.same({ value = value }, held.skill_border_animation)

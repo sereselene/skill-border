@@ -207,10 +207,10 @@ describe("paint", function()
         end
     end)
 
-    it("animates Rainbow, Charge and Breathe only at the milestones ticked", function()
+    it("animates Rainbow, Charge, Breathe, Twinkle and Shimmer only where ticked", function()
         local ticked = { ["99"] = true, ["150"] = true }
         animateAt(ticked)
-        for _, animation in ipairs({ "rainbow", "charge", "breathe" }) do
+        for _, animation in ipairs({ "rainbow", "charge", "breathe", "twinkle", "shimmer" }) do
             settings.animation = animation
             for _, row in ipairs(XpTable.MILESTONES) do
                 local paint = assert(Paint.ForMilestone(row.milestone, settings, "elite"))

@@ -19,6 +19,7 @@ local MODULES = {
     "src/data/styles",
     "src/data/xp_table",
     "src/ui/border_animation",
+    "src/ui/border_effects",
     "src/ui/border_layer",
     "src/ui/settings_page",
     "src/ui/skills_tab",

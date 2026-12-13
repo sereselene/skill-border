@@ -47,19 +47,19 @@ local function addFrame(canvas, x, y, width, height, thickness, colours)
 end
 
 ---@param offset integer pixels from the tile's edge to the frame's outer edge
+---@return integer|nil lap pixels clockwise round the frame, the top and bottom taking the corners, nil with no room for it
 ---@return integer width
 ---@return integer height
----@return integer|nil lap pixels clockwise round the frame, the top and bottom taking the corners, nil with no room for it
 local function frameOf(tile, offset, thickness)
     local width, height = tile.width - offset * 2, tile.height - offset * 2
     if math.min(width, height) < thickness * 2 then
-        return width, height, nil
+        return nil, width, height
     end
-    return width, height, (width + height - thickness * 2) * 2
+    return (width + height - thickness * 2) * 2, width, height
 end
 
 local function addTileFrame(canvas, left, top, tile, offset, thickness, colours)
-    local width, height, lap = frameOf(tile, offset, thickness)
+    local lap, width, height = frameOf(tile, offset, thickness)
     if lap then
         addFrame(canvas, left + offset, top + offset, width, height, thickness, colours)
     end
@@ -90,9 +90,10 @@ end
 ---@param tile any anything with a width and height
 ---@param paint Paint
 ---@return integer|nil lap pixels clockwise round the border, nil with no room for it
+---@return integer width the border's outer width
+---@return integer height the border's outer height
 function TileDrawing.Lap(tile, paint)
-    local _, _, lap = frameOf(tile, paint.inset, paint.thickness)
-    return lap
+    return frameOf(tile, paint.inset, paint.thickness)
 end
 
 ---Draws a stretch of the border, clockwise from its top left corner, as up to five rectangles split at the corners.
@@ -106,7 +107,7 @@ end
 ---@param colour integer 0xRRGGBBAA
 function TileDrawing.AddStretch(canvas, left, top, tile, paint, start, length, colour)
     local thickness = paint.thickness
-    local width, height, lap = frameOf(tile, paint.inset, thickness)
+    local lap, width, height = frameOf(tile, paint.inset, thickness)
     if lap == nil then
         return
     end
