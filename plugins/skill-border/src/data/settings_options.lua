@@ -98,7 +98,7 @@ local CARD_EDGE = { setting = "cardStyle", value = "edge" }
 local COLOUR_2_WHEN = { OMBRE_ON, MASTERY_ON, PULSE_ON }
 local COLOUR_3_WHEN = { MASTERY_ON, PULSE_ON }
 local CARD_COLOUR_WHEN = { CARD_SOLID, CARD_OMBRE, CARD_EDGE }
-local CARD_COLOUR_2_WHEN = { CARD_OMBRE, CARD_EDGE }
+local CARD_COLOUR_2_WHEN = { CARD_OMBRE }
 local COLOURS_ENABLED_WHEN = {
     milestoneColours2 = COLOUR_2_WHEN,
     milestoneColours3 = COLOUR_3_WHEN,

@@ -6,7 +6,7 @@ Every card style as data: what fills the card, and what glows in from its edges.
 
 ---@class CardLook
 ---@field colours ColourRef[] none for no fill, one for a solid fill, two for a gradient
----@field glow GlowLook|nil drawn inward from just inside the border
+---@field glow GlowLook|nil drawn inward from the card's edge, under the border
 
 local CardStyles = {}
 
@@ -19,7 +19,7 @@ CardStyles.BY_ID = {
     ombre = { colours = { CARD_COLOUR, CARD_COLOUR_2 } },
     edge = {
         colours = {},
-        glow = { colour = CARD_COLOUR_2, strength = 5, firstAlpha = 255, lastAlpha = 64 },
+        glow = { colour = CARD_COLOUR, strength = 8, firstAlpha = 255, lastAlpha = 64 },
     },
 }
 

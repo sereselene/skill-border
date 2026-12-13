@@ -123,7 +123,7 @@ local function draw(grid, milestoneBySkillId, settings)
             local card = paint.card and SkillsTab.FindTilePart(SkillsTab.CARD_LAYER, skill.tileId)
             if card then
                 local left, top = placeOf(card, origin)
-                TileDrawing.DrawCard(canvas, left, top, card, paint)
+                TileDrawing.DrawCard(canvas, left, top, card, paint.card)
             end
             local left, top = placeOf(tile, origin)
             table.insert(paint.animation and animatedTiles or stillTiles, {

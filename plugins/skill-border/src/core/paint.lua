@@ -25,7 +25,7 @@ local Styles = require("src/data/styles")
 
 ---@class CardPaint
 ---@field colours integer[] 0xRRGGBBAA, none for no fill, one for a solid fill, two for a gradient
----@field glow GlowPaint|nil drawn inward from just inside the border
+---@field glow GlowPaint|nil drawn inward from the card's edge, under the border
 
 local Paint = {}
 

@@ -295,7 +295,7 @@ describe("paint", function()
             ombre = { colours = { 0x3b4148ff, 0x6b737cff } },
             edge = {
                 colours = {},
-                glow = { colour = 0x6b737cff, strength = 5, firstAlpha = 255, lastAlpha = 64 },
+                glow = { colour = 0x3b4148ff, strength = 8, firstAlpha = 255, lastAlpha = 64 },
             },
         }) do
             settings.cardStyle = cardStyle
@@ -331,9 +331,9 @@ describe("paint", function()
             Paint.ForMilestone("99", settings, "combat").card
         )
         settings.cardStyle = "edge"
-        settings.categoryCardColours2.gathering = 0x654321
+        settings.categoryCardColours.gathering = 0x654321
         assert.are.same(
-            { colour = 0x654321ff, strength = 5, firstAlpha = 255, lastAlpha = 64 },
+            { colour = 0x654321ff, strength = 8, firstAlpha = 255, lastAlpha = 64 },
             Paint.ForMilestone("99", settings, "gathering").card.glow
         )
     end)

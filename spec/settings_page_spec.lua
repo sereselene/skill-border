@@ -798,25 +798,24 @@ describe("settings page", function()
         end
     end
 
-    it("enables card colour 1 unless Off and colour 2 for Ombre and Edge, live", function()
-        assertCardColoursEnabled(false, false)
-        for _, case in ipairs({
-            { "Solid", true, false, "One flat colour." },
-            { "Ombre", true, true, "A smooth blend of two colours." },
-            { "Edge", true, true, "The game's card, glowing in from its edges." },
-            { "Off", false, false, "The game's own card." },
-        }) do
-            pick(under("Cards", "Card style").dropdowns[1], case[1])
-            assertCardColoursEnabled(case[2], case[3])
-            assert.are.equal(case[4], under("Cards", "Card style").description.object.content)
+    it("enables card colour 1 unless Off and colour 2 only for Ombre, live", function()
+        for _, rows in ipairs({ "milestone", "category" }) do
+            settings.colourBy = rows
+            SettingsPage.Open({ width = 400, height = 300 }, settings)
+            local opened = #views
+            for _, case in ipairs({
+                { "Off", false, false, "The game's own card." },
+                { "Solid", true, false, "One flat colour." },
+                { "Ombre", true, true, "A smooth blend of two colours." },
+                { "Edge", true, false, "The game's card, glowing in from its edges." },
+            }) do
+                pick(under("Cards", "Card style").dropdowns[1], case[1])
+                assertCardColoursEnabled(case[2], case[3])
+                assert.are.equal(case[4], under("Cards", "Card style").description.object.content)
+            end
+            assert.are.equal(opened, #views)
         end
-        assert.are.equal(1, #views)
-        settings.colourBy, settings.cardStyle = "category", "edge"
-        SettingsPage.Open({ width = 400, height = 300 }, settings)
         assert.are.same({ text = "Combat", width = 100 }, under("Cards", "Combat").label)
-        assertCardColoursEnabled(true, true)
-        pick(under("Cards", "Card style").dropdowns[1], "Solid")
-        assertCardColoursEnabled(true, false)
         pick(under("Cards", "Combat").dropdowns[2], "Gold")
         assert.are.same({ value = 0xd4a93c }, held.skill_border_category_card_colour_2_combat)
     end)

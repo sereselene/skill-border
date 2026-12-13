@@ -48,7 +48,9 @@ end
 ---@param offset integer pixels from the tile's edge to the frame's outer edge
 local function addTileFrame(canvas, left, top, tile, offset, thickness, colours)
     local width, height = tile.width - offset * 2, tile.height - offset * 2
-    addFrame(canvas, left + offset, top + offset, width, height, thickness, colours)
+    if math.min(width, height) >= thickness * 2 then
+        addFrame(canvas, left + offset, top + offset, width, height, thickness, colours)
+    end
 end
 
 ---@param edge integer pixels from the tile's edge to the line just outside the glow
@@ -77,12 +79,10 @@ end
 ---@param left integer on the canvas
 ---@param top integer on the canvas
 ---@param card any anything with a width and height
----@param paint Paint one with a card, whose edge glow starts just inside its border and any border glow
+---@param paint CardPaint
 function TileDrawing.DrawCard(canvas, left, top, card, paint)
-    local cardPaint = assert(paint.card)
-    local edge = paint.inset + paint.thickness - 1 + (paint.glow and paint.glow.strength or 0)
-    addStrip(canvas, left, top, card.width, card.height, cardPaint.colours)
-    addGlow(canvas, left, top, card, edge, cardPaint.glow)
+    addStrip(canvas, left, top, card.width, card.height, paint.colours)
+    addGlow(canvas, left, top, card, -1, paint.glow)
 end
 
 return TileDrawing

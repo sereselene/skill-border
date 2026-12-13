@@ -670,42 +670,40 @@ describe("border layer", function()
         assert.are.equal(8, #rectangles())
     end)
 
-    it("draws Edge as five lines of card colour 2 fading in from inside the border", function()
+    local EDGE_ALPHAS = { 0xff, 0xe4, 0xc8, 0xad, 0x92, 0x77, 0x5b, 0x40 }
+
+    ---@param x integer the card's left on the canvas
+    ---@param y integer the card's top on the canvas
+    ---@param rgb integer 0xRRGGBB, card colour 1
+    ---@return table[] strips Edge's 8 lines on a 60 by 27 card, from its outer pixel inward
+    local function edgeLines(x, y, rgb)
+        local frames = {}
+        for line, alpha in ipairs(EDGE_ALPHAS) do
+            local offset = line - 1
+            local width, height = 60 - offset * 2, 27 - offset * 2
+            table.insert(frames, { x + offset, y + offset, width, height, 1, rgb << 8 | alpha })
+        end
+        return strips(frames)
+    end
+
+    it("draws Edge as eight lines of card colour 1 fading in from the card's edge", function()
         settings.cardStyle = "edge"
         milestones = { [0] = "99" }
         BorderLayer.Update(milestones, settings)
-        local cards, borders = cardsThenBorders(20)
-        assert.are.same(
-            strips({
-                { 1, 1, 58, 25, 1, 0x6b737cff },
-                { 2, 2, 56, 23, 1, 0x6b737ccf },
-                { 3, 3, 54, 21, 1, 0x6b737ca0 },
-                { 4, 4, 52, 19, 1, 0x6b737c70 },
-                { 5, 5, 50, 17, 1, 0x6b737c40 },
-            }),
-            cards
-        )
+        local cards, borders = cardsThenBorders(32)
+        assert.are.same(edgeLines(0, 0, 0x3b4148), cards)
         assert.are.same(strips({ { 0, 0, 60, 27, 1, 0xa7b0baff } }), borders)
     end)
 
-    it("starts Edge 7 pixels in inside Glow at 150, Thickness 2 and Inset 1", function()
+    it("draws Edge from the card's edge under Glow at 150, Thickness 2 and Inset 1", function()
         settings.cardStyle = "edge"
         settings.style = "glow"
         settings.borderThickness = 2
         settings.borderInset = 1
         milestones = { [26] = "150" }
         BorderLayer.Update(milestones, settings)
-        local cards, borders = cardsThenBorders(20)
-        assert.are.same(
-            strips({
-                { 127, 223, 46, 13, 1, 0x6b4aa0ff },
-                { 128, 224, 44, 11, 1, 0x6b4aa0cf },
-                { 129, 225, 42, 9, 1, 0x6b4aa0a0 },
-                { 130, 226, 40, 7, 1, 0x6b4aa070 },
-                { 131, 227, 38, 5, 1, 0x6b4aa040 },
-            }),
-            cards
-        )
+        local cards, borders = cardsThenBorders(32)
+        assert.are.same(edgeLines(120, 216, 0x36234f), cards)
         assert.are.same(
             strips({
                 { 121, 217, 58, 25, 2, 0x9b6bd6ff },
@@ -718,18 +716,37 @@ describe("border layer", function()
         )
     end)
 
-    it("starts Edge 4 pixels in inside Mastery's 200m glow", function()
+    it("draws Edge from the card's edge, then Mastery's 200m border and glow", function()
         settings.cardStyle = "edge"
         settings.style = "mastery"
         milestones = { [0] = "200m" }
         BorderLayer.Update(milestones, settings)
+        local cards, borders = cardsThenBorders(32)
+        assert.are.same(edgeLines(0, 0, 0x13345a), cards)
+        assert.are.equal(2 + 3 * 4, #borders)
+    end)
+
+    it("draws only the Edge lines with room on an 11 pixel card, Glow at 200m", function()
+        settings.cardStyle = "edge"
+        settings.style = "glow"
+        settings.borderThickness = 3
+        settings.borderInset = 2
+        milestones = { [0] = "200m" }
+        tab.cards[0] = { width = 60, height = 11, xyGlobal = { x = 105, y = 130 } }
+        BorderLayer.Update(milestones, settings)
+        for _, drawn in ipairs({ mainCanvas().rectangles, mainCanvas().gradients }) do
+            for _, shape in ipairs(drawn) do
+                assert.is_true(shape[3] > 0 and shape[4] > 0)
+            end
+        end
+        assert.are.equal(5 * 4 + 6 * 4, #mainCanvas().rectangles)
         assert.are.same(
             strips({
-                { 4, 4, 52, 19, 1, 0x2a65a8ff },
-                { 5, 5, 50, 17, 1, 0x2a65a8cf },
-                { 6, 6, 48, 15, 1, 0x2a65a8a0 },
-                { 7, 7, 46, 13, 1, 0x2a65a870 },
-                { 8, 8, 44, 11, 1, 0x2a65a840 },
+                { 0, 0, 60, 11, 1, 0x13345aff },
+                { 1, 1, 58, 9, 1, 0x13345ae4 },
+                { 2, 2, 56, 7, 1, 0x13345ac8 },
+                { 3, 3, 54, 5, 1, 0x13345aad },
+                { 4, 4, 52, 3, 1, 0x13345a92 },
             }),
             (cardsThenBorders(20))
         )
