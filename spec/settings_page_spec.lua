@@ -304,10 +304,16 @@ describe("settings page", function()
         assert.are.same({ "Animate at", "Colours" }, style.titles)
         assert.are.equal(1, #style.checkboxes)
         local animation = under("Style", "Animation").dropdowns[1]
-        assert.are.same(
-            { "Chasing lights", "Colour pulse", "Comet", "Default", "Twin comets" },
-            labels(animation)
-        )
+        assert.are.same({
+            "Breathe",
+            "Charge",
+            "Chasing lights",
+            "Colour pulse",
+            "Comet",
+            "Default",
+            "Rainbow",
+            "Twin comets",
+        }, labels(animation))
         assert.are.equal("Default", shown(animation))
         assert.are.equal(1, #style.radios)
         for row, choice in pairs({
@@ -599,6 +605,9 @@ describe("settings page", function()
             Comet = "A bright light with a soft tail runs round the border in colour 2.",
             ["Chasing lights"] = "Little lights chase each other round the border in colour 2.",
             ["Twin comets"] = "Two lights run round the border together in colour 2.",
+            Rainbow = "The whole border fades through the colours of the rainbow.",
+            Charge = "The border draws itself round in colour 1, holds, then fades and starts again.",
+            Breathe = "A glow in colour 1 grows and shrinks inside the border.",
         }) do
             pickIn("Animation", label)
             assert.are.equal(description, under("Style", "Animation").description.object.content)
@@ -651,6 +660,15 @@ describe("settings page", function()
             assertColoursEnabled(false, false)
         end
         assert.are.equal(1, #views)
+    end)
+
+    it("greys out colours 2 and 3 for Rainbow, Charge and Breathe, and saves each", function()
+        for label, value in pairs({ Rainbow = "rainbow", Charge = "charge", Breathe = "breathe" }) do
+            pickIn("Animation", label)
+            assertColoursEnabled(false, false)
+            assert.are.same({ value = value }, held.skill_border_animation)
+            assert.are.equal(value, settings.animation)
+        end
     end)
 
     it("enables colour 3 for Mastery with Default, and greys it out for Ombre", function()

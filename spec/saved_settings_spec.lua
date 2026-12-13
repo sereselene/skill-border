@@ -56,10 +56,10 @@ describe("saved settings", function()
         assert.are.equal(0x654321, settings.milestoneColours2["200m"])
     end)
 
-    it("loads each running light saved as the Animation", function()
-        for _, light in ipairs({ "comet", "chase", "twin" }) do
-            FakeClient.InstallDatabase({ skill_border_animation = { value = light } })
-            assert.are.equal(light, SavedSettings.Load().animation)
+    it("loads each running light, Rainbow, Charge and Breathe saved as the Animation", function()
+        for _, animation in ipairs({ "comet", "chase", "twin", "rainbow", "charge", "breathe" }) do
+            FakeClient.InstallDatabase({ skill_border_animation = { value = animation } })
+            assert.are.equal(animation, SavedSettings.Load().animation)
         end
     end)
 

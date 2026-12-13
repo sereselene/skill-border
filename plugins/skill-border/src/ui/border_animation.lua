@@ -1,5 +1,6 @@
 --[[
-Animates the borders on their own canvas each Logic tick: a pulse fades the canvas, a flow moves each gradient along, a cycle steps through colours and a light runs round over the still look.
+Animates the borders on their own canvas each Logic tick: a pulse fades the canvas, a flow moves each gradient along and a cycle steps through colours.
+Charge draws the border round, Breathe grows and shrinks the glow, and a light runs round over the still look.
 ]]
 
 local Colour = require("src/core/colour")
@@ -10,20 +11,29 @@ local BorderAnimation = {}
 
 local PULSE = "pulse"
 local FLOW = "flow"
-local CYCLE = "cycle"
+local CHARGE = "charge"
+local BREATHE = "breathe"
 local PULSE_TICKS = 100
 local PULSE_LOWEST_OPACITY = 0.4
 local FLOW_TICKS = 150
 local FLOW_SEGMENTS = 12
-local CYCLE_TICKS = 200
+local CHARGE_TICKS = 150
+local CHARGE_FRAME_ALPHA = 64
+local CHARGE_FULL_AT = 82
+local CHARGE_FADE_FROM = 120
+local CHARGE_FADE_TO = 149
+local BREATHE_TICKS = 120
+local BREATHE_FEWEST_LINES = 1
+local BREATHE_MOST_LINES = 6
 local FULLY_OPAQUE = 1
+local OPAQUE_ALPHA = 255
 
 ---@class AnimatedTile
 ---@field left integer on the canvas
 ---@field top integer on the canvas
 ---@field width integer
 ---@field height integer
----@field paint Paint its colours rewritten on each flow and cycle tick
+---@field paint Paint its colours rewritten on each flow and cycle tick, and its glow's strength on each Breathe tick
 ---@field loop integer[]|nil 0xRRGGBBAA, a flow's colours ending on the first
 
 ---@class BorderAnimationState
@@ -35,13 +45,18 @@ local FULLY_OPAQUE = 1
 ---@type BorderAnimationState
 local animation
 
+---@param ticks integer a lap
+---@return number wave 1 at the lap's start and end, 0 halfway, along a cosine
+local function wave(ticks)
+    return 0.5 + 0.5 * math.cos(2 * math.pi * (animation.tick % ticks) / ticks)
+end
+
 ---@return number opacity 0 to 1
 local function opacity()
     if animation.kind ~= PULSE then
         return FULLY_OPAQUE
     end
-    local wave = 0.5 + 0.5 * math.cos(2 * math.pi * (animation.tick % PULSE_TICKS) / PULSE_TICKS)
-    return PULSE_LOWEST_OPACITY + (1 - PULSE_LOWEST_OPACITY) * wave
+    return PULSE_LOWEST_OPACITY + (1 - PULSE_LOWEST_OPACITY) * wave(PULSE_TICKS)
 end
 
 ---@param colours integer[]
@@ -72,13 +87,36 @@ local function fillFlowColours(tile)
     end
 end
 
-local function fillCycleColour(tile)
+---@param ticks integer to go round the cycle once
+local function fillCycleColour(tile, ticks)
     local paint = tile.paint
-    local colour = loopColour(assert(paint.cycle), animation.tick % CYCLE_TICKS / CYCLE_TICKS)
+    local colour = loopColour(assert(paint.cycle), animation.tick % ticks / ticks)
     paint.colours[1] = colour
     if paint.glow ~= nil then
         paint.glow.colour = colour
     end
+end
+
+local function fillBreathingGlow(tile)
+    local lines = BREATHE_MOST_LINES
+        - (BREATHE_MOST_LINES - BREATHE_FEWEST_LINES) * wave(BREATHE_TICKS)
+    assert(tile.paint.glow).strength = math.floor(lines + 0.5)
+end
+
+local function drawCharge(canvas, tile)
+    local paint = tile.paint
+    local lap = TileDrawing.Lap(tile, paint)
+    if lap == nil then
+        return
+    end
+    local left, top, colour = tile.left, tile.top, paint.colours[1]
+    local tick, fadeTicks = animation.tick % CHARGE_TICKS, CHARGE_FADE_TO - CHARGE_FADE_FROM
+    local length = math.min(lap * tick // CHARGE_FULL_AT, lap)
+    local alpha = OPAQUE_ALPHA * math.min(CHARGE_FADE_TO - tick, fadeTicks) // fadeTicks
+    local frame = Colour.WithAlpha(colour, CHARGE_FRAME_ALPHA)
+    local stretch = Colour.WithAlpha(colour, alpha)
+    TileDrawing.AddStretch(canvas, left, top, tile, paint, 0, lap, frame)
+    TileDrawing.AddStretch(canvas, left, top, tile, paint, 0, length, stretch)
 end
 
 ---@param look LightLook
@@ -103,17 +141,23 @@ local function drawLight(canvas, tile, look)
 end
 
 local function drawTiles()
-    local canvas, tiles = animation.canvas, animation.tiles
-    local light = Styles.LIGHTS[animation.kind]
+    local canvas, tiles, kind = animation.canvas, animation.tiles, animation.kind
+    local cycle, light = Styles.CYCLES[kind], Styles.LIGHTS[kind]
     canvas:Clear()
     for index = 1, #tiles do
         local tile = tiles[index]
-        if animation.kind == FLOW then
+        if kind == FLOW then
             fillFlowColours(tile)
-        elseif animation.kind == CYCLE then
-            fillCycleColour(tile)
+        elseif cycle then
+            fillCycleColour(tile, cycle.ticks)
+        elseif kind == BREATHE then
+            fillBreathingGlow(tile)
         end
-        TileDrawing.Draw(canvas, tile.left, tile.top, tile, tile.paint)
+        if kind == CHARGE then
+            drawCharge(canvas, tile)
+        else
+            TileDrawing.Draw(canvas, tile.left, tile.top, tile, tile.paint)
+        end
         if light then
             drawLight(canvas, tile, light)
         end

@@ -1,10 +1,11 @@
 --[[
-Every border style as data: the name players see, and the look at each milestone. Then each running light, drawn in colour 2 over any style.
+Every border style as data: the name players see, and the look at each milestone. Then the colours each cycle blends through, and each running light, drawn in colour 2 over any style.
 ]]
 
 ---@alias FillKind "solid"|"gradient"
+---@alias CycleKind "cycle"|"rainbow"
 ---@alias LightKind "comet"|"chase"|"twin"
----@alias AnimationKind "pulse"|"flow"|"cycle"|LightKind
+---@alias AnimationKind "pulse"|"flow"|"charge"|"breathe"|CycleKind|LightKind
 ---@alias ColourSource "milestoneColours"|"milestoneColours2"|"milestoneColours3"|"cardColours"|"cardColours2"
 
 ---@class ColourRef
@@ -26,6 +27,10 @@ Every border style as data: the name players see, and the look at each milestone
 ---@field name string
 ---@field animation AnimationKind|nil nil for a style that never moves
 ---@field milestones table<MilestoneId, MilestoneLook>
+
+---@class CycleLook
+---@field ticks integer to go a lap
+---@field colours ColourRef[] blended through in turn, ending on the first
 
 ---@class LightPart
 ---@field length integer pixels
@@ -126,6 +131,15 @@ Styles.BY_ID = {
             },
         },
     },
+}
+
+---@type table<CycleKind, CycleLook>
+Styles.CYCLES = {
+    cycle = {
+        ticks = 200,
+        colours = { MILESTONE_COLOUR, MILESTONE_COLOUR_2, MILESTONE_COLOUR_3, MILESTONE_COLOUR },
+    },
+    rainbow = { ticks = 150, colours = RAINBOW },
 }
 
 local FULL = 255

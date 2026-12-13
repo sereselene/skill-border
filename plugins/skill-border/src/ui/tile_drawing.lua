@@ -9,6 +9,7 @@ local TileDrawing = {}
 local GLOW_LINE_THICKNESS = 1
 local GLOW_FIRST_ALPHA = 153
 local GLOW_LAST_ALPHA = 38
+local EDGES_TWICE_ROUND = 8
 
 local glowLineColours = { 0 }
 
@@ -113,7 +114,7 @@ function TileDrawing.AddStretch(canvas, left, top, tile, paint, start, length, c
     local right, bottom = x + width - thickness, y + height - thickness
     start = start % lap
     local edgeStart = 0
-    for edge = 0, 7 do -- round twice, for a stretch past the top left corner
+    for edge = 0, EDGES_TWICE_ROUND - 1 do
         local edgeLength = edge % 2 == 0 and width or side
         local from = math.max(start, edgeStart) - edgeStart
         local pixels = math.min(start + length, edgeStart + edgeLength) - edgeStart - from

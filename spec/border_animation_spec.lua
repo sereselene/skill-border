@@ -3,11 +3,11 @@ local BorderAnimation = require("src/ui/border_animation")
 describe("border animation", function()
     local function noop() end
 
-    it("allocates nothing while a light runs over a glowing border, for each light", function()
+    it("allocates nothing on a tick of a light, Rainbow, Charge or Breathe", function()
         local canvas = { Clear = noop, AddRectangle = noop, AddGradientH = noop }
-        ---@type LightKind[]
-        local lights = { "comet", "chase", "twin" }
-        for _, light in ipairs(lights) do
+        ---@type AnimationKind[]
+        local animations = { "comet", "chase", "twin", "rainbow", "charge", "breathe" }
+        for _, animation in ipairs(animations) do
             ---@type Paint
             local paint = {
                 fill = "solid",
@@ -15,7 +15,8 @@ describe("border animation", function()
                 glow = { colour = 0x3c8de0ff, strength = 3 },
                 inset = 0,
                 thickness = 1,
-                animation = light,
+                animation = animation,
+                cycle = { 0xff3b3bff, 0x3ddc5aff, 0xff3b3bff },
                 light = 0x112233ff,
             }
             local tile = { left = 0, top = 0, width = 60, height = 27, paint = paint }
@@ -29,7 +30,7 @@ describe("border animation", function()
             end
             local grown = collectgarbage("count") - before
             collectgarbage("restart")
-            assert.is_true(grown < 1, light .. " grew " .. grown .. " KB")
+            assert.is_true(grown < 1, animation .. " grew " .. grown .. " KB")
         end
     end)
 end)

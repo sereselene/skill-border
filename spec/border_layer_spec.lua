@@ -623,14 +623,19 @@ describe("border layer", function()
         assert.are.equal(redraws + 1, canvas.draws)
     end)
 
-    local LIGHT = 0x112233
-
-    ---@param kind string the Animation picked, at 200m on Mining only
-    local function runLight(kind)
-        settings.animation = kind
-        settings.milestoneColours2["200m"] = LIGHT
+    ---@param animation string the Animation picked, at 200m on Mining only
+    local function animateMining(animation)
+        settings.animation = animation
         animateAt({ ["200m"] = true })
         milestones = { [14] = "200m" }
+    end
+
+    local LIGHT = 0x112233
+
+    ---@param kind string the light picked, in colour 2
+    local function runLight(kind)
+        animateMining(kind)
+        settings.milestoneColours2["200m"] = LIGHT
     end
 
     ---@param ticks integer how many more to tick first
@@ -716,6 +721,82 @@ describe("border layer", function()
             assert.are.same({}, rectangles())
             assert.are.equal(1, animationCanvas().alphas[#animationCanvas().alphas])
         end
+    end)
+
+    it("fades Rainbow's whole border and glow through the rainbow every 150 ticks", function()
+        settings.style = "glow"
+        animateMining("rainbow")
+        for _, step in ipairs({ { 1, 0xff3b3b }, { 25, 0xff9f1c }, { 125, 0xff3b3b } }) do
+            tick(step[1])
+            local drawn = rectangles(animationCanvas())
+            assert.are.equal(4 * 6, #drawn)
+            for _, rectangle in ipairs(drawn) do
+                assert.are.equal(step[2], rectangle[5] >> 8)
+            end
+        end
+    end)
+
+    local MINING_EDGES =
+        { { 120, 0, 60, 1 }, { 179, 1, 1, 25 }, { 120, 26, 60, 1 }, { 120, 1, 1, 25 } }
+
+    ---@param ... integer each alpha in turn
+    ---@return table[] drawn Mining's whole border in colour 1 at each alpha, clockwise from the top
+    local function chargeFrames(...)
+        local drawn = {}
+        for _, alpha in ipairs({ ... }) do
+            for _, edge in ipairs(MINING_EDGES) do
+                table.insert(drawn, { edge[1], edge[2], edge[3], edge[4], 0x3c8de000 | alpha })
+            end
+        end
+        return drawn
+    end
+
+    it("charges the border round over a faint frame, holds, then fades, every 150 ticks", function()
+        settings.style = "mastery"
+        animateMining("charge")
+        local function drawnAfter(ticks)
+            tick(ticks)
+            assert.are.same({}, animationCanvas().gradients)
+            return animationCanvas().rectangles
+        end
+        assert.are.same(chargeFrames(0x40), drawnAfter(1))
+        local half = chargeFrames(0x40)
+        table.insert(half, { 120, 0, 60, 1, 0x3c8de0ff })
+        table.insert(half, { 179, 1, 1, 25, 0x3c8de0ff })
+        assert.are.same(half, drawnAfter(41))
+        for _, ticks in ipairs({ 41, 18, 20 }) do
+            assert.are.same(chargeFrames(0x40, 0xff), drawnAfter(ticks))
+        end
+        assert.are.same(chargeFrames(0x40, 0), drawnAfter(29))
+        assert.are.same(chargeFrames(0x40), drawnAfter(1))
+    end)
+
+    it("breathes a colour 1 glow from 1 line to 6 and back every 120 ticks, 255 to 64", function()
+        animateMining("breathe")
+        ---@param alphas integer[] each glow line's, from beside the border inward
+        ---@return table[] strips Mining's border in colour 1 with those glow lines inside it
+        local function glowing(alphas)
+            local frames = { { 120, 0, 60, 27, 1, 0x3c8de0ff } }
+            for line, alpha in ipairs(alphas) do
+                local width, height = 60 - line * 2, 27 - line * 2
+                table.insert(frames, { 120 + line, line, width, height, 1, 0x3c8de000 | alpha })
+            end
+            return strips(frames)
+        end
+        local oneLine, sixLines = { 0xff }, { 0xff, 0xd9, 0xb3, 0x8c, 0x66, 0x40 }
+        for _, style in ipairs({ "solid", "glow" }) do
+            settings.style = style
+            BorderLayer.MarkChanged()
+            for _, step in ipairs({ { 1, oneLine }, { 60, sixLines }, { 60, oneLine } }) do
+                tick(step[1])
+                assert.are.same(glowing(step[2]), rectangles(animationCanvas()))
+            end
+        end
+        settings.animation = "default"
+        animateAt({})
+        BorderLayer.MarkChanged()
+        tick(1)
+        assert.are.same(glowing({ 0x99, 0x7c, 0x60, 0x43, 0x26 }), rectangles())
     end)
 
     it("draws a hidden 200m as 120 and a hidden 99 as nothing, even when animated", function()

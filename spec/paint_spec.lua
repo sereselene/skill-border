@@ -162,6 +162,72 @@ describe("paint", function()
         end
     end)
 
+    it("paints Rainbow as one colour 1 border and glow, cycling through the rainbow", function()
+        settings.style, settings.animation = "mastery", "rainbow"
+        local paint = assert(Paint.ForMilestone("200m", settings, "combat"))
+        assert.are.equal("rainbow", paint.animation)
+        assert.are.equal("solid", paint.fill)
+        assert.are.same({ 0x3c8de0ff }, paint.colours)
+        assert.are.same({ colour = 0x3c8de0ff, strength = 3 }, paint.glow)
+        assert.are.same({
+            0xff3b3bff,
+            0xff9f1cff,
+            0xffe23bff,
+            0x3ddc5aff,
+            0x3b8bffff,
+            0xa45bffff,
+            0xff3b3bff,
+        }, paint.cycle)
+    end)
+
+    it("paints Charge as a solid colour 1 border with no glow", function()
+        settings.style, settings.animation = "glow", "charge"
+        local paint = assert(Paint.ForMilestone("200m", settings, "combat"))
+        assert.are.equal("charge", paint.animation)
+        assert.are.same({ "solid", { 0x3c8de0ff } }, { paint.fill, paint.colours })
+        assert.is_nil(paint.glow)
+        assert.is_nil(paint.cycle)
+    end)
+
+    it("paints Breathe as the still look plus one colour 1 glow line, replacing any", function()
+        for _, style in ipairs({ "solid", "glow", "ombre" }) do
+            settings.style = style
+            settings.animation = "default"
+            animateAt({})
+            local still = assert(Paint.ForMilestone("200m", settings, "combat"))
+            settings.animation = "breathe"
+            animateAt({ ["200m"] = true })
+            local paint = assert(Paint.ForMilestone("200m", settings, "combat"))
+            assert.are.equal("breathe", paint.animation)
+            assert.are.same({ still.fill, still.colours }, { paint.fill, paint.colours })
+            assert.are.same(
+                { colour = 0x3c8de0ff, strength = 1, firstAlpha = 255, lastAlpha = 64 },
+                paint.glow
+            )
+        end
+    end)
+
+    it("animates Rainbow, Charge and Breathe only at the milestones ticked", function()
+        local ticked = { ["99"] = true, ["150"] = true }
+        animateAt(ticked)
+        for _, animation in ipairs({ "rainbow", "charge", "breathe" }) do
+            settings.animation = animation
+            for _, row in ipairs(XpTable.MILESTONES) do
+                local paint = assert(Paint.ForMilestone(row.milestone, settings, "elite"))
+                assert.are.equal(ticked[row.milestone] and animation or nil, paint.animation)
+            end
+        end
+    end)
+
+    it("uses the category's colour 1 for Charge and Breathe when colouring by category", function()
+        settings.colourBy = "category"
+        settings.categoryColours.combat = 0x445566
+        settings.animation = "charge"
+        assert.are.same({ 0x445566ff }, Paint.ForMilestone("200m", settings, "combat").colours)
+        settings.animation = "breathe"
+        assert.are.equal(0x445566ff, Paint.ForMilestone("200m", settings, "combat").glow.colour)
+    end)
+
     it("lights in the category's colour 2 when colouring by category", function()
         settings.animation, settings.colourBy = "chase", "category"
         settings.categoryColours2.combat = 0x445566

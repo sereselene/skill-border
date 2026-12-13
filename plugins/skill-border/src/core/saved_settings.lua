@@ -7,7 +7,7 @@ local SettingDefinitions = require("src/data/setting_definitions")
 local Whole = require("src/core/whole")
 
 ---@alias ColourBy "milestone"|"category"
----@alias AnimationChoice "default"|"colourPulse"|LightKind
+---@alias AnimationChoice "default"|"colourPulse"|"rainbow"|"charge"|"breathe"|LightKind
 
 ---@class Settings
 ---@field style string a key of Styles.BY_ID
