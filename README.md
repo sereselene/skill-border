@@ -1,6 +1,6 @@
 # Skill Border
 
-Brings back the Skills tab borders RS3 removed, with lots more to customise.
+Adds borders to your Skills tab for every milestone, with lots to customise.
 
 ## Features
 
