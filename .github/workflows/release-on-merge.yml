@@ -1,0 +1,48 @@
+name: Release on merge
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release-on-merge
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  lua:
+    name: Lua formatting and lint
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: sereselene/ci/.github/workflows/lua-checks.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
+    with:
+      stylua-paths: .
+      luacheck-paths: .
+
+  release-on-merge:
+    name: Release on merge
+    needs:
+      - lua
+    permissions:
+      contents: write
+    uses: sereselene/ci/.github/workflows/release-on-merge.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
+    with:
+      version-file: plugins/skill-border/plugin.json
+
+  release:
+    name: Release
+    needs:
+      - release-on-merge
+    if: needs.release-on-merge.outputs.tagged == 'true'
+    permissions:
+      contents: write
+    uses: sereselene/ci/.github/workflows/release.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
+    with:
+      tag: ${{ needs.release-on-merge.outputs.tag }}
+      draft: false
+      build-command: npm run bundle
+      assets: standalone/skill-border-${RELEASE_VERSION}.zip
+      notes-command: npx release-notes "$RELEASE_VERSION"
