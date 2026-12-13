@@ -623,6 +623,101 @@ describe("border layer", function()
         assert.are.equal(redraws + 1, canvas.draws)
     end)
 
+    local LIGHT = 0x112233
+
+    ---@param kind string the Animation picked, at 200m on Mining only
+    local function runLight(kind)
+        settings.animation = kind
+        settings.milestoneColours2["200m"] = LIGHT
+        animateAt({ ["200m"] = true })
+        milestones = { [14] = "200m" }
+    end
+
+    ---@param ticks integer how many more to tick first
+    ---@return table[] lit the animation canvas's rectangles in the light's colour, in the order drawn
+    local function litAfter(ticks)
+        tick(ticks)
+        local found = {}
+        for _, rectangle in ipairs(animationCanvas().rectangles) do
+            if rectangle[5] >> 8 == LIGHT then
+                table.insert(found, rectangle)
+            end
+        end
+        return found
+    end
+
+    it("runs a comet clockwise with a fainter tail behind, a lap every 120 ticks", function()
+        runLight("comet")
+        local start = { { 120, 0, 13, 1, 0x11223373 }, { 133, 0, 10, 1, 0x112233ff } }
+        assert.are.same(start, litAfter(1))
+        assert.are.same({
+            { 162, 0, 13, 1, 0x11223373 },
+            { 175, 0, 5, 1, 0x112233ff },
+            { 179, 1, 1, 5, 0x112233ff },
+        }, litAfter(30))
+        assert.are.same(
+            { { 167, 26, 13, 1, 0x11223373 }, { 157, 26, 10, 1, 0x112233ff } },
+            litAfter(30)
+        )
+        assert.are.same(start, litAfter(60))
+    end)
+
+    it("runs the comet over the border at its inset and thickness", function()
+        runLight("comet")
+        settings.borderInset, settings.borderThickness = 2, 3
+        assert.are.same(
+            { { 122, 2, 13, 3, 0x11223373 }, { 135, 2, 10, 3, 0x112233ff } },
+            litAfter(1)
+        )
+    end)
+
+    it("chases lights 3 on and 7 off all the way round, 10 pixels every 30 ticks", function()
+        runLight("chase")
+        local start = litAfter(1)
+        assert.are.equal(17, #start)
+        assert.are.same({ 120, 0, 3, 1, 0x112233ff }, start[1])
+        assert.are.same({ 130, 0, 3, 1, 0x112233ff }, start[2])
+        assert.are.same({ 179, 1, 1, 3, 0x112233ff }, start[7])
+        assert.are.same({ 172, 26, 3, 1, 0x112233ff }, start[10])
+        assert.are.same({ 120, 8, 1, 3, 0x112233ff }, start[17])
+        assert.are.same({ 125, 0, 3, 1, 0x112233ff }, litAfter(15)[1])
+        assert.are.same(start, litAfter(15))
+    end)
+
+    it("runs twin comets half a lap apart, a lap every 150 ticks", function()
+        runLight("twin")
+        local start = { { 120, 0, 12, 1, 0x112233ff }, { 168, 26, 12, 1, 0x112233ff } }
+        assert.are.same(start, litAfter(1))
+        assert.are.same(
+            { { 148, 0, 12, 1, 0x112233ff }, { 140, 26, 12, 1, 0x112233ff } },
+            litAfter(25)
+        )
+        assert.are.same(start, litAfter(125))
+    end)
+
+    it("draws the still look of Original, Glow and Mastery under the light", function()
+        milestones = { [14] = "200m" }
+        for _, style in ipairs({ "solid", "glow", "mastery" }) do
+            settings.style, settings.animation = style, "default"
+            animateAt({})
+            BorderLayer.MarkChanged()
+            tick(1)
+            local still, stillGradients = rectangles(), gradients()
+            runLight("comet")
+            BorderLayer.MarkChanged()
+            tick(1)
+            local drawn = animationCanvas().rectangles
+            assert.are.same(still, byPlace({ table.unpack(drawn, 1, #still) }))
+            assert.are.same(stillGradients, gradients(animationCanvas()))
+            assert.is_true(#drawn > #still)
+            for index = #still + 1, #drawn do
+                assert.are.equal(LIGHT, drawn[index][5] >> 8)
+            end
+            assert.are.same({}, rectangles())
+            assert.are.equal(1, animationCanvas().alphas[#animationCanvas().alphas])
+        end
+    end)
+
     it("draws a hidden 200m as 120 and a hidden 99 as nothing, even when animated", function()
         settings.style = "glow"
         settings.milestonesShown["99"] = false

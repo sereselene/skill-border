@@ -304,7 +304,10 @@ describe("settings page", function()
         assert.are.same({ "Animate at", "Colours" }, style.titles)
         assert.are.equal(1, #style.checkboxes)
         local animation = under("Style", "Animation").dropdowns[1]
-        assert.are.same({ "Colour pulse", "Default" }, labels(animation))
+        assert.are.same(
+            { "Chasing lights", "Colour pulse", "Comet", "Default", "Twin comets" },
+            labels(animation)
+        )
         assert.are.equal("Default", shown(animation))
         assert.are.equal(1, #style.radios)
         for row, choice in pairs({
@@ -583,7 +586,7 @@ describe("settings page", function()
         assert.are.same({}, printed)
     end)
 
-    it("describes every style and both animations, so a new choice without one fails", function()
+    it("describes every style and animation, so a new choice without one fails", function()
         for _, each in pairs(Styles.BY_ID) do
             pickIn("Style", each.name)
             assert.is_string(under("Style", "Style").description.object.content)
@@ -591,6 +594,14 @@ describe("settings page", function()
         for _, label in ipairs({ "Colour pulse", "Default" }) do
             pickIn("Animation", label)
             assert.is_string(under("Style", "Animation").description.object.content)
+        end
+        for label, description in pairs({
+            Comet = "A bright light with a soft tail runs round the border in colour 2.",
+            ["Chasing lights"] = "Little lights chase each other round the border in colour 2.",
+            ["Twin comets"] = "Two lights run round the border together in colour 2.",
+        }) do
+            pickIn("Animation", label)
+            assert.are.equal(description, under("Style", "Animation").description.object.content)
         end
     end)
 
@@ -626,6 +637,19 @@ describe("settings page", function()
         assertColoursEnabled(true, true)
         pickIn("Animation", "Default")
         assertColoursEnabled(false, false)
+        assert.are.equal(1, #views)
+    end)
+
+    it("enables colour 2 alone live for each running light, and saves the light", function()
+        local lights = { Comet = "comet", ["Chasing lights"] = "chase", ["Twin comets"] = "twin" }
+        for label, value in pairs(lights) do
+            pickIn("Animation", label)
+            assertColoursEnabled(true, false)
+            assert.are.same({ value = value }, held.skill_border_animation)
+            assert.are.equal(value, settings.animation)
+            pickIn("Animation", "Default")
+            assertColoursEnabled(false, false)
+        end
         assert.are.equal(1, #views)
     end)
 

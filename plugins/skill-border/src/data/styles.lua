@@ -1,9 +1,10 @@
 --[[
-Every border style as data: the name players see, and the look at each milestone.
+Every border style as data: the name players see, and the look at each milestone. Then each running light, drawn in colour 2 over any style.
 ]]
 
 ---@alias FillKind "solid"|"gradient"
----@alias AnimationKind "pulse"|"flow"|"cycle"
+---@alias LightKind "comet"|"chase"|"twin"
+---@alias AnimationKind "pulse"|"flow"|"cycle"|LightKind
 ---@alias ColourSource "milestoneColours"|"milestoneColours2"|"milestoneColours3"|"cardColours"|"cardColours2"
 
 ---@class ColourRef
@@ -25,6 +26,16 @@ Every border style as data: the name players see, and the look at each milestone
 ---@field name string
 ---@field animation AnimationKind|nil nil for a style that never moves
 ---@field milestones table<MilestoneId, MilestoneLook>
+
+---@class LightPart
+---@field length integer pixels
+---@field alpha integer 0 to 255
+
+---@class LightLook
+---@field ticks integer to go one lap, or one spacing when spacing is set
+---@field copies integer|nil spaced evenly round the lap, when spacing is nil
+---@field spacing integer|nil pixels from one copy to the next, repeating all the way round
+---@field parts LightPart[] clockwise, each straight after the last
 
 local Styles = {}
 
@@ -115,6 +126,19 @@ Styles.BY_ID = {
             },
         },
     },
+}
+
+local FULL = 255
+
+---@type table<LightKind, LightLook>
+Styles.LIGHTS = {
+    comet = {
+        ticks = 120,
+        copies = 1,
+        parts = { { length = 13, alpha = 115 }, { length = 10, alpha = FULL } },
+    },
+    chase = { ticks = 30, spacing = 10, parts = { { length = 3, alpha = FULL } } },
+    twin = { ticks = 150, copies = 2, parts = { { length = 12, alpha = FULL } } },
 }
 
 return Styles

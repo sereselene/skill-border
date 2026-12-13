@@ -1,5 +1,5 @@
 --[[
-Draws one tile's border and glow, each as four strips that never overlap, and one card's fill and edge glow, on a canvas.
+Draws one tile's border and glow, each as four strips that never overlap, a lit stretch of its border, and one card's fill and edge glow, on a canvas.
 ]]
 
 local Colour = require("src/core/colour")
@@ -46,9 +46,20 @@ local function addFrame(canvas, x, y, width, height, thickness, colours)
 end
 
 ---@param offset integer pixels from the tile's edge to the frame's outer edge
-local function addTileFrame(canvas, left, top, tile, offset, thickness, colours)
+---@return integer width
+---@return integer height
+---@return integer|nil lap pixels clockwise round the frame, the top and bottom taking the corners, nil with no room for it
+local function frameOf(tile, offset, thickness)
     local width, height = tile.width - offset * 2, tile.height - offset * 2
-    if math.min(width, height) >= thickness * 2 then
+    if math.min(width, height) < thickness * 2 then
+        return width, height, nil
+    end
+    return width, height, (width + height - thickness * 2) * 2
+end
+
+local function addTileFrame(canvas, left, top, tile, offset, thickness, colours)
+    local width, height, lap = frameOf(tile, offset, thickness)
+    if lap then
         addFrame(canvas, left + offset, top + offset, width, height, thickness, colours)
     end
 end
@@ -73,6 +84,53 @@ end
 function TileDrawing.Draw(canvas, left, top, tile, paint)
     addTileFrame(canvas, left, top, tile, paint.inset, paint.thickness, paint.colours)
     addGlow(canvas, left, top, tile, paint.inset + paint.thickness - 1, paint.glow)
+end
+
+---@param tile any anything with a width and height
+---@param paint Paint
+---@return integer|nil lap pixels clockwise round the border, nil with no room for it
+function TileDrawing.Lap(tile, paint)
+    local _, _, lap = frameOf(tile, paint.inset, paint.thickness)
+    return lap
+end
+
+---Draws a stretch of the border, clockwise from its top left corner, as up to five rectangles split at the corners.
+---@param canvas any
+---@param left integer on the canvas
+---@param top integer on the canvas
+---@param tile any anything with a width and height
+---@param paint Paint
+---@param start integer pixels round from the top left corner, wrapping either way
+---@param length integer pixels, at most a lap
+---@param colour integer 0xRRGGBBAA
+function TileDrawing.AddStretch(canvas, left, top, tile, paint, start, length, colour)
+    local thickness = paint.thickness
+    local width, height, lap = frameOf(tile, paint.inset, thickness)
+    if lap == nil then
+        return
+    end
+    local x, y, side = left + paint.inset, top + paint.inset, height - thickness * 2
+    local right, bottom = x + width - thickness, y + height - thickness
+    start = start % lap
+    local edgeStart = 0
+    for edge = 0, 7 do -- round twice, for a stretch past the top left corner
+        local edgeLength = edge % 2 == 0 and width or side
+        local from = math.max(start, edgeStart) - edgeStart
+        local pixels = math.min(start + length, edgeStart + edgeLength) - edgeStart - from
+        if pixels > 0 then
+            local corner = edge % 4
+            if corner == 0 then
+                canvas:AddRectangle(x + from, y, pixels, thickness, colour)
+            elseif corner == 1 then
+                canvas:AddRectangle(right, y + thickness + from, thickness, pixels, colour)
+            elseif corner == 2 then
+                canvas:AddRectangle(x + width - from - pixels, bottom, pixels, thickness, colour)
+            else
+                canvas:AddRectangle(x, bottom - from - pixels, thickness, pixels, colour)
+            end
+        end
+        edgeStart = edgeStart + edgeLength
+    end
 end
 
 ---@param canvas any

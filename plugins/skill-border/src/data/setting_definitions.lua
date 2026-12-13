@@ -149,7 +149,7 @@ SettingDefinitions.SETTINGS = {
     animation = {
         key = "animation",
         kind = "choice",
-        choices = { default = true, colourPulse = true },
+        choices = { default = true, colourPulse = true, comet = true, chase = true, twin = true },
         default = "default",
     },
     milestonesAnimated = {

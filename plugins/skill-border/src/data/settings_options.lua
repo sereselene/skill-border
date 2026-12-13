@@ -89,6 +89,9 @@ local function choiceRow(label, setting, choices, descriptions)
 end
 
 local PULSE_ON = { setting = "animation", value = "colourPulse" }
+local COMET_ON = { setting = "animation", value = "comet" }
+local CHASE_ON = { setting = "animation", value = "chase" }
+local TWIN_ON = { setting = "animation", value = "twin" }
 local OMBRE_ON = { setting = "style", value = "ombre" }
 local MASTERY_ON = { setting = "style", value = "mastery" }
 
@@ -96,7 +99,7 @@ local CARD_SOLID = { setting = "cardStyle", value = "solid" }
 local CARD_OMBRE = { setting = "cardStyle", value = "ombre" }
 local CARD_EDGE = { setting = "cardStyle", value = "edge" }
 
-local COLOUR_2_WHEN = { OMBRE_ON, MASTERY_ON, PULSE_ON }
+local COLOUR_2_WHEN = { OMBRE_ON, MASTERY_ON, PULSE_ON, COMET_ON, CHASE_ON, TWIN_ON }
 local COLOUR_3_WHEN = { MASTERY_ON, PULSE_ON }
 local CARD_COLOUR_WHEN = { CARD_SOLID, CARD_OMBRE, CARD_EDGE }
 local CARD_COLOUR_2_WHEN = { CARD_OMBRE }
@@ -220,9 +223,15 @@ SettingsOptions.TABS = {
                     choiceRow("Animation", "animation", {
                         { label = "Default", value = "default" },
                         { label = "Colour pulse", value = PULSE_ON.value },
+                        { label = "Comet", value = COMET_ON.value },
+                        { label = "Chasing lights", value = CHASE_ON.value },
+                        { label = "Twin comets", value = TWIN_ON.value },
                     }, {
                         default = "Each style moves its own way.",
                         colourPulse = "Fades through colours 1, 2 and 3.",
+                        comet = "A bright light with a soft tail runs round the border in colour 2.",
+                        chase = "Little lights chase each other round the border in colour 2.",
+                        twin = "Two lights run round the border together in colour 2.",
                     }),
                 },
             },

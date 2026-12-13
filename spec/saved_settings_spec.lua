@@ -56,6 +56,13 @@ describe("saved settings", function()
         assert.are.equal(0x654321, settings.milestoneColours2["200m"])
     end)
 
+    it("loads each running light saved as the Animation", function()
+        for _, light in ipairs({ "comet", "chase", "twin" }) do
+            FakeClient.InstallDatabase({ skill_border_animation = { value = light } })
+            assert.are.equal(light, SavedSettings.Load().animation)
+        end
+    end)
+
     it("puts back the default for each bad value on its own", function()
         FakeClient.InstallDatabase({
             skill_border_style = { value = "sparkly" },

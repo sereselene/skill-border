@@ -1,8 +1,9 @@
 --[[
-Animates the borders on their own canvas each Logic tick: a pulse fades the canvas, a flow moves each gradient along and a cycle steps through colours.
+Animates the borders on their own canvas each Logic tick: a pulse fades the canvas, a flow moves each gradient along, a cycle steps through colours and a light runs round over the still look.
 ]]
 
 local Colour = require("src/core/colour")
+local Styles = require("src/data/styles")
 local TileDrawing = require("src/ui/tile_drawing")
 
 local BorderAnimation = {}
@@ -80,8 +81,30 @@ local function fillCycleColour(tile)
     end
 end
 
+---@param look LightLook
+local function drawLight(canvas, tile, look)
+    local paint = tile.paint
+    local lap = TileDrawing.Lap(tile, paint)
+    if lap == nil then
+        return
+    end
+    local left, top, light = tile.left, tile.top, assert(paint.light)
+    local spacing = look.spacing or lap / assert(look.copies)
+    local place = animation.tick % look.ticks * (look.spacing or lap) // look.ticks
+    for copy = 0, math.ceil(lap / spacing) - 1 do
+        local start = place + math.floor(copy * spacing)
+        for index = 1, #look.parts do
+            local part = look.parts[index]
+            local colour = Colour.WithAlpha(light, part.alpha)
+            TileDrawing.AddStretch(canvas, left, top, tile, paint, start, part.length, colour)
+            start = start + part.length
+        end
+    end
+end
+
 local function drawTiles()
     local canvas, tiles = animation.canvas, animation.tiles
+    local light = Styles.LIGHTS[animation.kind]
     canvas:Clear()
     for index = 1, #tiles do
         local tile = tiles[index]
@@ -91,6 +114,9 @@ local function drawTiles()
             fillCycleColour(tile)
         end
         TileDrawing.Draw(canvas, tile.left, tile.top, tile, tile.paint)
+        if light then
+            drawLight(canvas, tile, light)
+        end
     end
 end
 

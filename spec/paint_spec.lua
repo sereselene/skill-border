@@ -138,6 +138,36 @@ describe("paint", function()
         end
     end)
 
+    it("runs each light on every style at the milestones ticked, over the still look", function()
+        local ticked = { ["99"] = true, ["150"] = true }
+        for _, kind in ipairs({ "comet", "chase", "twin" }) do
+            for style in pairs(Styles.BY_ID) do
+                settings.style = style
+                for _, row in ipairs(XpTable.MILESTONES) do
+                    settings.animation = "default"
+                    animateAt({})
+                    local still = assert(Paint.ForMilestone(row.milestone, settings, "elite"))
+                    settings.animation = kind
+                    animateAt(ticked)
+                    local paint = assert(Paint.ForMilestone(row.milestone, settings, "elite"))
+                    local colour2 = 0xff | settings.milestoneColours2[row.milestone] << 8
+                    assert.are.equal(ticked[row.milestone] and kind or nil, paint.animation)
+                    assert.are.equal(ticked[row.milestone] and colour2 or nil, paint.light)
+                    assert.are.same(
+                        { still.fill, still.colours, still.glow },
+                        { paint.fill, paint.colours, paint.glow }
+                    )
+                end
+            end
+        end
+    end)
+
+    it("lights in the category's colour 2 when colouring by category", function()
+        settings.animation, settings.colourBy = "chase", "category"
+        settings.categoryColours2.combat = 0x445566
+        assert.are.equal(0x445566ff, Paint.ForMilestone("200m", settings, "combat").light)
+    end)
+
     it("cycles every style for Colour pulse, only at the milestones ticked", function()
         settings.animation = "colourPulse"
         for style in pairs(Styles.BY_ID) do

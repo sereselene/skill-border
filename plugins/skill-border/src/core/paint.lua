@@ -1,5 +1,5 @@
 --[[
-Turns a skill's milestone and category and the settings into the border, card and icon to draw, using only the style data.
+Turns a skill's milestone and category and the settings into the border, light, card and icon to draw, using only the style data.
 ]]
 
 local CardStyles = require("src/data/card_styles")
@@ -23,6 +23,7 @@ local Styles = require("src/data/styles")
 ---@field thickness integer pixels
 ---@field animation AnimationKind|nil nil when the border stays still
 ---@field cycle integer[]|nil 0xRRGGBBAA, colours 1, 2, 3 and 1 again
+---@field light integer|nil 0xRRGGBBAA, colour 2 for a running light
 ---@field card CardPaint|nil nil for Off, or while boosted or drained
 ---@field icon integer|nil the virtual level icon's sprite id
 
@@ -40,6 +41,7 @@ local GRADIENT = "gradient"
 local CYCLE_SOURCES =
     { "milestoneColours", "milestoneColours2", "milestoneColours3", "milestoneColours" }
 local CYCLING_COLOURS = { { from = "milestoneColours" } }
+local LIGHT_SOURCE = "milestoneColours2"
 local BY_CATEGORY = "category"
 local CATEGORY_SOURCES = {
     milestoneColours = "categoryColours",
@@ -85,6 +87,9 @@ local function animationFor(style, look, settings, milestone)
     if settings.animation == COLOUR_PULSE then
         return CYCLE
     end
+    if Styles.LIGHTS[settings.animation] then
+        return settings.animation
+    end
     if style.animation == FLOW and look.fill ~= GRADIENT then
         return nil
     end
@@ -101,6 +106,12 @@ local function cycleFor(settings, milestone, category, animation)
         cycle[index] = Colour.Opaque(savedColour(settings, source, milestone, category))
     end
     return cycle
+end
+
+---@return integer|nil light nil unless a light runs round
+local function lightFor(settings, milestone, category, animation)
+    return Styles.LIGHTS[animation]
+        and Colour.Opaque(savedColour(settings, LIGHT_SOURCE, milestone, category))
 end
 
 ---@param look MilestoneLook
@@ -182,6 +193,7 @@ function Paint.ForMilestone(milestone, settings, category, boostedOrDrained)
         thickness = settings.borderThickness,
         animation = animation,
         cycle = cycle,
+        light = lightFor(settings, milestone, category, animation),
         card = cardFor(settings, milestone, category, boostedOrDrained),
         icon = iconFor(settings, milestone, category),
     }
