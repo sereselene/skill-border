@@ -74,14 +74,12 @@ local function savedColour(settings, source, milestone, category)
     return settings[source][milestone]
 end
 
----@param reference ColourRef
 local function resolve(settings, milestone, category, reference)
     return Colour.Opaque(
         reference.rgb or savedColour(settings, reference.from, milestone, category)
     )
 end
 
----@param style Style
 ---@param look MilestoneLook
 ---@return AnimationKind|nil animation nil when the border stays still
 local function animationFor(style, look, settings, milestone)
@@ -100,14 +98,7 @@ local function animationFor(style, look, settings, milestone)
     return style.animation
 end
 
----@return integer|nil light nil unless a light runs round
-local function lightFor(settings, milestone, category, animation)
-    return Styles.LIGHTS[animation]
-        and Colour.Opaque(savedColour(settings, LIGHT_SOURCE, milestone, category))
-end
-
 ---@param look MilestoneLook
----@param animation AnimationKind|nil
 ---@return FillKind fill
 ---@return ColourRef[] references only colour 1 for a cycle or Charge
 ---@return GlowLook|nil glow the breathing one for Breathe, none for Charge
@@ -123,8 +114,6 @@ local function fillFor(look, animation)
     return look.fill, look.colours, look.glow
 end
 
----@param references ColourRef[]
----@return integer[]
 local function coloursFor(settings, milestone, category, references)
     local colours = {}
     for index, reference in ipairs(references) do
@@ -164,7 +153,6 @@ local function cardFor(settings, milestone, category, boostedOrDrained)
     }
 end
 
----@return CardAnimationKind|nil
 local function cardAnimationFor(settings, milestone, boostedOrDrained)
     local kind = settings.cardAnimation
     if kind == NONE or boostedOrDrained or not settings.milestonesAnimated[milestone] then
@@ -205,7 +193,8 @@ function Paint.ForMilestone(milestone, settings, category, boostedOrDrained)
         thickness = settings.borderThickness,
         animation = animation,
         cycle = cycleFor(settings, milestone, category, animation),
-        light = lightFor(settings, milestone, category, animation),
+        light = Styles.LIGHTS[animation]
+            and Colour.Opaque(savedColour(settings, LIGHT_SOURCE, milestone, category)),
         card = cardFor(settings, milestone, category, boostedOrDrained),
         cardAnimation = cardAnimationFor(settings, milestone, boostedOrDrained),
         icon = iconFor(settings, milestone, category),

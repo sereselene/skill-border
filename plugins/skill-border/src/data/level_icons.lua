@@ -15,7 +15,6 @@ local LevelIcons = {}
 LevelIcons.NONE = "none"
 
 ---@param iconId LevelIconId
----@param label string
 ---@param index integer in both sprite sets
 ---@return LevelIcon
 local function icon(iconId, label, index)

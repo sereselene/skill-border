@@ -31,7 +31,7 @@ local function remember(skillId, experience)
     if skill == nil or experience == nil then
         return
     end
-    local milestone = Milestones.Reached(skill, experience)
+    local milestone = Milestones.Reached(skill.category, experience)
     if milestone ~= state.milestoneBySkillId[skillId] then
         state.milestoneBySkillId[skillId] = milestone
         BorderLayer.MarkChanged()

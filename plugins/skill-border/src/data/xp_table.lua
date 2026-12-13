@@ -1,5 +1,6 @@
 --[[
 Every milestone in order, with its short label and the XP it starts at on the standard curve and on the elite curve Invention uses.
+Then two ways to give each milestone a value: one each in order, or one for all with single overrides.
 ]]
 
 ---@alias MilestoneId "99"|"110"|"120"|"150"|"200m"
@@ -20,5 +21,29 @@ XpTable.MILESTONES = {
     { milestone = "150", label = "150", standard = nil, elite = 194927409 },
     { milestone = "200m", label = "200m XP", standard = 200000000, elite = 200000000 },
 }
+
+---@param ... any one value per milestone, lowest first
+---@return table<MilestoneId, any>
+function XpTable.ByMilestone(...)
+    local values, byMilestone = { ... }, {}
+    for index, row in ipairs(XpTable.MILESTONES) do
+        byMilestone[row.milestone] = values[index]
+    end
+    return byMilestone
+end
+
+---@param value any given to every milestone
+---@param overrides table<MilestoneId, any>|nil each replacing one milestone's value
+---@return table<MilestoneId, any>
+function XpTable.EveryMilestone(value, overrides)
+    local byMilestone = {}
+    for _, row in ipairs(XpTable.MILESTONES) do
+        byMilestone[row.milestone] = value
+    end
+    for milestone, override in pairs(overrides or {}) do
+        byMilestone[milestone] = override
+    end
+    return byMilestone
+end
 
 return XpTable

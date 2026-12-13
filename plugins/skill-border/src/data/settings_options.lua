@@ -2,13 +2,17 @@
 What the settings page shows: its tabs, their sections and rows, the named colours and the choices.
 ]]
 
+local CardStyles = require("src/data/card_styles")
 local LevelIcons = require("src/data/level_icons")
+local Skills = require("src/data/skills")
 local Styles = require("src/data/styles")
 local XpTable = require("src/data/xp_table")
 
 ---@class Choice
 ---@field label string
 ---@field value any saved when chosen
+---@field description string|nil shown under the dropdown, on a setting that shows them
+---@field colours integer|nil the highest colour it uses, where colours depend on the choice
 
 ---@class TextRow
 ---@field kind "text"
@@ -25,8 +29,7 @@ local XpTable = require("src/data/xp_table")
 ---@field kind "choice"|"radio" radio buttons sit on one line in data order
 ---@field label string
 ---@field setting string
----@field choices Choice[]
----@field descriptions table<any, string>|nil by value, shown under the dropdown
+---@field choices Choice[] the dropdown shows the chosen one's description when any has one
 
 ---@class Switch
 ---@field label string
@@ -72,63 +75,58 @@ SettingsOptions.COLOUR_CHOICES = {
     { label = "Custom", value = SettingsOptions.CUSTOM_COLOUR },
 }
 
----@return TextRow
 local function textRow(label)
     return { kind = "text", label = label }
 end
 
----@return ChoiceRow
-local function choiceRow(label, setting, choices, descriptions)
-    return {
-        kind = "choice",
-        label = label,
-        setting = setting,
-        choices = choices,
-        descriptions = descriptions,
-    }
+local function choiceRow(label, setting, choices)
+    return { kind = "choice", label = label, setting = setting, choices = choices }
 end
 
-local PULSE_ON = { setting = "animation", value = "colourPulse" }
-local COMET_ON = { setting = "animation", value = "comet" }
-local CHASE_ON = { setting = "animation", value = "chase" }
-local TWIN_ON = { setting = "animation", value = "twin" }
-local OMBRE_ON = { setting = "style", value = "ombre" }
-local MASTERY_ON = { setting = "style", value = "mastery" }
+local styleChoices = {}
+for id, style in pairs(Styles.BY_ID) do
+    table.insert(styleChoices, {
+        label = style.name,
+        value = id,
+        description = style.description,
+        colours = style.colours,
+    })
+end
 
-local CARD_SOLID = { setting = "cardStyle", value = "solid" }
-local CARD_OMBRE = { setting = "cardStyle", value = "ombre" }
-local CARD_EDGE = { setting = "cardStyle", value = "edge" }
+local BORDER_CHOICES = { style = styleChoices, animation = Styles.ANIMATIONS }
+local CARD_CHOICES = { cardStyle = CardStyles.CHOICES }
 
-local COLOUR_2_WHEN = { OMBRE_ON, MASTERY_ON, PULSE_ON, COMET_ON, CHASE_ON, TWIN_ON }
-local COLOUR_3_WHEN = { MASTERY_ON, PULSE_ON }
-local CARD_COLOUR_WHEN = { CARD_SOLID, CARD_OMBRE, CARD_EDGE }
-local CARD_COLOUR_2_WHEN = { CARD_OMBRE }
+---@param colour integer 1 to 3
+---@param choicesBySetting table<string, Choice[]>
+---@return SettingCondition[] each choice using that colour or a higher one
+local function usingColour(colour, choicesBySetting)
+    local conditions = {}
+    for setting, choices in pairs(choicesBySetting) do
+        for _, choice in ipairs(choices) do
+            if (choice.colours or 0) >= colour then
+                table.insert(conditions, { setting = setting, value = choice.value })
+            end
+        end
+    end
+    return conditions
+end
+
 local COLOURS_ENABLED_WHEN = {
-    milestoneColours2 = COLOUR_2_WHEN,
-    milestoneColours3 = COLOUR_3_WHEN,
-    categoryColours2 = COLOUR_2_WHEN,
-    categoryColours3 = COLOUR_3_WHEN,
-    cardColours = CARD_COLOUR_WHEN,
-    cardColours2 = CARD_COLOUR_2_WHEN,
-    categoryCardColours = CARD_COLOUR_WHEN,
-    categoryCardColours2 = CARD_COLOUR_2_WHEN,
+    milestoneColours2 = usingColour(2, BORDER_CHOICES),
+    milestoneColours3 = usingColour(3, BORDER_CHOICES),
+    categoryColours2 = usingColour(2, BORDER_CHOICES),
+    categoryColours3 = usingColour(3, BORDER_CHOICES),
+    cardColours = usingColour(1, CARD_CHOICES),
+    cardColours2 = usingColour(2, CARD_CHOICES),
+    categoryCardColours = usingColour(1, CARD_CHOICES),
+    categoryCardColours2 = usingColour(2, CARD_CHOICES),
 }
 
----@type Switch[]
 local milestoneSwitches = {}
 for _, row in ipairs(XpTable.MILESTONES) do
     table.insert(milestoneSwitches, { label = row.label, entry = row.milestone })
 end
 
-local CATEGORY_LABELS = {
-    { category = "combat", label = "Combat" },
-    { category = "gathering", label = "Gathering" },
-    { category = "artisan", label = "Artisan" },
-    { category = "support", label = "Support" },
-    { category = "elite", label = "Elite" },
-}
-
----@return ColourRow
 local function colourRow(label, entry, colourSettings)
     return {
         kind = "colour",
@@ -139,8 +137,6 @@ local function colourRow(label, entry, colourSettings)
     }
 end
 
----@param milestoneSettings string[]
----@param categorySettings string[]
 ---@return SettingsSection milestones shown when colouring by milestone
 ---@return SettingsSection categories shown when colouring by category
 local function colourSections(milestoneSettings, categorySettings)
@@ -148,7 +144,7 @@ local function colourSections(milestoneSettings, categorySettings)
     for _, row in ipairs(XpTable.MILESTONES) do
         table.insert(milestoneRows, colourRow(row.label, row.milestone, milestoneSettings))
     end
-    for _, row in ipairs(CATEGORY_LABELS) do
+    for _, row in ipairs(Skills.CATEGORIES) do
         table.insert(categoryRows, colourRow(row.label, row.category, categorySettings))
     end
     return { shownWhen = { setting = "colourBy", value = "milestone" }, rows = milestoneRows }, {
@@ -157,16 +153,9 @@ local function colourSections(milestoneSettings, categorySettings)
     }
 end
 
----@type Choice[]
 local iconChoices = { { label = "None", value = LevelIcons.NONE } }
 for _, icon in ipairs(LevelIcons.ICONS) do
     table.insert(iconChoices, { label = icon.label, value = icon.id })
-end
-
----@type Choice[]
-local styleChoices = {}
-for id, style in pairs(Styles.BY_ID) do
-    table.insert(styleChoices, { label = style.name, value = id })
 end
 
 ---@type SettingsTab[] in order
@@ -214,35 +203,8 @@ SettingsOptions.TABS = {
         sections = {
             {
                 rows = {
-                    choiceRow("Style", "style", styleChoices, {
-                        solid = "One solid colour.",
-                        glow = "A glow that gets stronger with each milestone.",
-                        ombre = "A smooth blend of two colours.",
-                        mastery = "Gains colour with each milestone, ending in a rainbow at 200m.",
-                    }),
-                    choiceRow("Animation", "animation", {
-                        { label = "Default", value = "default" },
-                        { label = "Colour pulse", value = PULSE_ON.value },
-                        { label = "Comet", value = COMET_ON.value },
-                        { label = "Chasing lights", value = CHASE_ON.value },
-                        { label = "Twin comets", value = TWIN_ON.value },
-                        { label = "Rainbow", value = "rainbow" },
-                        { label = "Charge", value = "charge" },
-                        { label = "Breathe", value = "breathe" },
-                        { label = "Twinkle", value = "twinkle" },
-                        { label = "Shimmer", value = "shimmer" },
-                    }, {
-                        default = "Each style moves its own way.",
-                        colourPulse = "Fades through colours 1, 2 and 3.",
-                        comet = "A bright light with a soft tail runs round the border in colour 2.",
-                        chase = "Little lights chase each other round the border in colour 2.",
-                        twin = "Two lights run round the border together in colour 2.",
-                        rainbow = "The whole border fades through the colours of the rainbow.",
-                        charge = "The border draws itself round in colour 1, holds, then fades and starts again.",
-                        breathe = "A glow in colour 1 grows and shrinks inside the border.",
-                        twinkle = "Little white glints sparkle along the border at random.",
-                        shimmer = "A bright sheen sweeps across the border every few seconds.",
-                    }),
+                    choiceRow("Style", "style", styleChoices),
+                    choiceRow("Animation", "animation", Styles.ANIMATIONS),
                 },
             },
             {
@@ -262,10 +224,7 @@ SettingsOptions.TABS = {
                         kind = "radio",
                         label = "Colour by",
                         setting = "colourBy",
-                        choices = {
-                            { label = "Milestone", value = "milestone" },
-                            { label = "Skill category", value = "category" },
-                        },
+                        choices = Styles.COLOUR_BY,
                     },
                 },
             },
@@ -280,26 +239,8 @@ SettingsOptions.TABS = {
         sections = {
             {
                 rows = {
-                    choiceRow("Card style", "cardStyle", {
-                        { label = "Off", value = "off" },
-                        { label = "Solid", value = CARD_SOLID.value },
-                        { label = "Ombre", value = CARD_OMBRE.value },
-                        { label = "Edge", value = CARD_EDGE.value },
-                    }, {
-                        off = "The game's own card.",
-                        solid = "One flat colour.",
-                        ombre = "A smooth blend of two colours.",
-                        edge = "The game's card, glowing in from its edges.",
-                    }),
-                    choiceRow("Card animation", "cardAnimation", {
-                        { label = "None", value = "none" },
-                        { label = "Twinkle", value = "twinkle" },
-                        { label = "Shimmer", value = "shimmer" },
-                    }, {
-                        none = "The card stays still.",
-                        twinkle = "Little white glints sparkle across the card.",
-                        shimmer = "A bright sheen sweeps across the card every few seconds.",
-                    }),
+                    choiceRow("Card style", "cardStyle", CardStyles.CHOICES),
+                    choiceRow("Card animation", "cardAnimation", CardStyles.ANIMATIONS),
                     textRow("A boosted or drained skill always shows the game's own card."),
                 },
             },

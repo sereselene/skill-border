@@ -7,30 +7,17 @@ local Colour = require("src/core/colour")
 local Styles = require("src/data/styles")
 local TileDrawing = require("src/ui/tile_drawing")
 
-local CHARGE_TICKS = 150
-local CHARGE_FRAME_ALPHA = 64
-local CHARGE_FULL_AT = 82
-local CHARGE_FADE_FROM = 120
-local CHARGE_FADE_TO = 149
+local CHARGE = Styles.CHARGE
+local TWINKLE = Styles.TWINKLE
+local SHIMMER = Styles.SHIMMER
 local OPAQUE_ALPHA = 255
 local WHITE = 0xffffffff
-local GLINTS = 4
-local GLINT_LIFE = 110
-local GLINT_RISES_FROM = 77
-local GLINT_PEAKS_AT = 88
-local GLINT_GONE_BY = 99
-local GLINT_PIXELS = 3
-local GLINT_REACH = GLINT_PIXELS // 2
+local GLINT_REACH = TWINKLE.pixels // 2
 local PLUS = { { 0, 0 }, { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
 local GLINT_HASH_MULTIPLIERS = { 73856093, 19349663, 83492791, 2654435761 }
 local GLINT_HASH_MIX = 0x9E3779B97F4A7C15
 local GLINT_HASH_SHIFT = 32
-local SHIMMER_TICKS = 150
-local SHIMMER_SWEEP_TICKS = 67
-local SHEEN_WIDTH = 16
-local SHEEN_HALF_WIDTH = SHEEN_WIDTH // 2
-local SHEEN_PEAK_ALPHA = 230
-local SHEEN_ROWS_PER_PIXEL = 3
+local SHEEN_HALF_WIDTH = SHIMMER.width // 2
 
 ---@alias TileEffect fun(canvas: any, tile: AnimatedTile, tick: integer)
 
@@ -42,11 +29,11 @@ local function drawCharge(canvas, tile, tick)
         return
     end
     local left, top, colour = tile.left, tile.top, paint.colours[1]
-    local fadeTicks = CHARGE_FADE_TO - CHARGE_FADE_FROM
-    tick = tick % CHARGE_TICKS
-    local length = math.min(lap * tick // CHARGE_FULL_AT, lap)
-    local alpha = OPAQUE_ALPHA * math.min(CHARGE_FADE_TO - tick, fadeTicks) // fadeTicks
-    local frame = Colour.WithAlpha(colour, CHARGE_FRAME_ALPHA)
+    local fadeTicks = CHARGE.fadeTo - CHARGE.fadeFrom
+    tick = tick % CHARGE.ticks
+    local length = math.min(lap * tick // CHARGE.fullAt, lap)
+    local alpha = OPAQUE_ALPHA * math.min(CHARGE.fadeTo - tick, fadeTicks) // fadeTicks
+    local frame = Colour.WithAlpha(colour, CHARGE.frameAlpha)
     local stretch = Colour.WithAlpha(colour, alpha)
     TileDrawing.AddStretch(canvas, left, top, tile, paint, 0, lap, frame)
     TileDrawing.AddStretch(canvas, left, top, tile, paint, 0, length, stretch)
@@ -74,12 +61,14 @@ local function drawLight(canvas, tile, tick)
     end
 end
 
----@param age integer ticks into the glint's life
----@return integer alpha
-local function glintAlpha(age)
-    local rising = OPAQUE_ALPHA * (age - GLINT_RISES_FROM) // (GLINT_PEAKS_AT - GLINT_RISES_FROM)
-    local fading = OPAQUE_ALPHA * (GLINT_GONE_BY - age) // (GLINT_GONE_BY - GLINT_PEAKS_AT)
-    return math.max(0, math.min(rising, fading))
+---@param from integer where the rise starts
+---@param peak integer where it reaches peakAlpha
+---@param to integer where the fall ends
+---@return integer alpha rising and falling in whole steps, 0 outside from to to
+local function rampAlpha(at, from, peak, to, peakAlpha)
+    local rising = peakAlpha * (at - from) // (peak - from)
+    local falling = peakAlpha * (to - at) // (to - peak)
+    return math.max(0, math.min(rising, falling))
 end
 
 ---@param life integer how many lives the glint has had before this one
@@ -94,11 +83,13 @@ end
 
 ---@param addGlint AddGlint draws one glint where its hash puts it, the middle at alpha
 local function drawGlints(canvas, tile, tick, addGlint)
-    for glint = 0, GLINTS - 1 do
-        local age = tick + glint * GLINT_LIFE // GLINTS
-        local alpha = glintAlpha(age % GLINT_LIFE)
+    local life = TWINKLE.life
+    for glint = 0, TWINKLE.glints - 1 do
+        local age = tick + glint * life // TWINKLE.glints
+        local alpha =
+            rampAlpha(age % life, TWINKLE.risesFrom, TWINKLE.peaksAt, TWINKLE.goneBy, OPAQUE_ALPHA)
         if alpha > 0 then
-            addGlint(canvas, tile, glintHash(tile, glint, age // GLINT_LIFE), alpha)
+            addGlint(canvas, tile, glintHash(tile, glint, age // life), alpha)
         end
     end
 end
@@ -107,7 +98,7 @@ end
 local function addBorderGlint(canvas, tile, hash, alpha)
     local left, top, paint = tile.left, tile.top, tile.paint
     local start = hash % assert(TileDrawing.Lap(tile, paint))
-    for pixel = 0, GLINT_PIXELS - 1 do
+    for pixel = 0, TWINKLE.pixels - 1 do
         local colour = Colour.WithAlpha(WHITE, pixel == GLINT_REACH and alpha or alpha // 2)
         TileDrawing.AddStretch(canvas, left, top, tile, paint, start + pixel, 1, colour)
     end
@@ -143,7 +134,7 @@ end
 ---@type TileEffect
 local function drawCardTwinkle(canvas, card, tick)
     local _, _, width, height = insideOf(card)
-    if math.min(width, height) >= GLINT_PIXELS then
+    if math.min(width, height) >= TWINKLE.pixels then
         drawGlints(canvas, card, tick, addCardGlint)
     end
 end
@@ -151,21 +142,21 @@ end
 ---@param sheenLeft integer the sheen's left edge on x's row
 ---@return integer alpha of the sheen at x
 local function sheenAlpha(x, sheenLeft)
-    local distance = math.abs(x - sheenLeft - SHEEN_HALF_WIDTH)
-    return SHEEN_PEAK_ALPHA * math.max(0, SHEEN_HALF_WIDTH - distance) // SHEEN_HALF_WIDTH
+    local peak = sheenLeft + SHEEN_HALF_WIDTH
+    return rampAlpha(x, sheenLeft, peak, peak + SHEEN_HALF_WIDTH, SHIMMER.peakAlpha)
 end
 
 ---@param place integer the sheen's left edge on the tile's top row
 ---@return integer sheenLeft its left edge on the row
 local function sheenLeftOn(row, tile, place)
-    return place + (row - tile.top) // SHEEN_ROWS_PER_PIXEL
+    return place + (row - tile.top) // SHIMMER.rowsPerPixel
 end
 
 ---@return integer place the sheen's left edge on the tile's top row, off the tile at the sweep's start and end
 local function sheenPlace(tile, tick)
-    local slant = (tile.height - 1) // SHEEN_ROWS_PER_PIXEL
-    local first, last = tile.left - SHEEN_WIDTH - slant, tile.left + tile.width
-    return first + (last - first) * (tick % SHIMMER_TICKS) // SHIMMER_SWEEP_TICKS
+    local slant = (tile.height - 1) // SHIMMER.rowsPerPixel
+    local first, last = tile.left - SHIMMER.width - slant, tile.left + tile.width
+    return first + (last - first) * (tick % SHIMMER.ticks) // SHIMMER.sweepTicks
 end
 
 ---@param height integer rows, all on one step of the slant
@@ -184,8 +175,8 @@ end
 
 local function addSheenDown(canvas, tile, place, x, y, thickness, height)
     local column = x + thickness // 2
-    local from = tile.top + (column - SHEEN_WIDTH + 1 - place) * SHEEN_ROWS_PER_PIXEL
-    local to = tile.top + (column - place + 1) * SHEEN_ROWS_PER_PIXEL
+    local from = tile.top + (column - SHIMMER.width + 1 - place) * SHIMMER.rowsPerPixel
+    local to = tile.top + (column - place + 1) * SHIMMER.rowsPerPixel
     from, to = math.max(y, from), math.min(y + height, to)
     local alpha = sheenAlpha(column, sheenLeftOn(y + height // 2, tile, place))
     if from < to and alpha > 0 then
@@ -213,8 +204,9 @@ end
 local function drawCardShimmer(canvas, card, tick)
     local x, y, width, height = insideOf(card)
     local place, bottom = sheenPlace(card, tick), y + height
-    for row = y - (y - card.top) % SHEEN_ROWS_PER_PIXEL, bottom - 1, SHEEN_ROWS_PER_PIXEL do
-        local top, below = math.max(row, y), math.min(row + SHEEN_ROWS_PER_PIXEL, bottom)
+    local rows = SHIMMER.rowsPerPixel
+    for row = y - (y - card.top) % rows, bottom - 1, rows do
+        local top, below = math.max(row, y), math.min(row + rows, bottom)
         addSheenAcross(canvas, card, place, x, top, width, below - top)
     end
 end

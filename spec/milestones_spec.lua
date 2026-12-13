@@ -3,16 +3,19 @@ local Skills = require("src/data/skills")
 local XpTable = require("src/data/xp_table")
 
 describe("milestones", function()
-    local attack = Skills.BY_SKILL_ID[0]
-    local invention = Skills.BY_SKILL_ID[26]
+    local attack = Skills.BY_SKILL_ID[0].category
+    local invention = Skills.BY_SKILL_ID[26].category
 
-    ---@param skill Skill
+    ---@param category CategoryId
     ---@param thresholds { milestone: MilestoneId, experience: integer }[] lowest first
-    local function assertThresholds(skill, thresholds)
+    local function assertThresholds(category, thresholds)
         local previous = nil
         for _, threshold in ipairs(thresholds) do
-            assert.are.equal(previous, Milestones.Reached(skill, threshold.experience - 1))
-            assert.are.equal(threshold.milestone, Milestones.Reached(skill, threshold.experience))
+            assert.are.equal(previous, Milestones.Reached(category, threshold.experience - 1))
+            assert.are.equal(
+                threshold.milestone,
+                Milestones.Reached(category, threshold.experience)
+            )
             previous = threshold.milestone
         end
     end
@@ -38,14 +41,14 @@ describe("milestones", function()
     end)
 
     it("starts each milestone in the list at its XP on both curves", function()
-        for curve, skill in pairs({ standard = attack, elite = invention }) do
+        for curve, category in pairs({ standard = attack, elite = invention }) do
             local thresholds = {}
             for _, row in ipairs(XpTable.MILESTONES) do
                 if row[curve] ~= nil then
                     table.insert(thresholds, { milestone = row.milestone, experience = row[curve] })
                 end
             end
-            assertThresholds(skill, thresholds)
+            assertThresholds(category, thresholds)
         end
     end)
 

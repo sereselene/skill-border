@@ -9,7 +9,20 @@ The 29 skills by the id Player calls and SkillTransmit use, with their names, Sk
 ---@field tileId integer in the Skills tab
 ---@field category CategoryId
 
+---@class Category
+---@field category CategoryId
+---@field label string
+
 local Skills = {}
+
+---@type Category[] in the order the settings show them
+Skills.CATEGORIES = {
+    { category = "combat", label = "Combat" },
+    { category = "gathering", label = "Gathering" },
+    { category = "artisan", label = "Artisan" },
+    { category = "support", label = "Support" },
+    { category = "elite", label = "Elite" },
+}
 
 ---@type table<integer, Skill>
 Skills.BY_SKILL_ID = {

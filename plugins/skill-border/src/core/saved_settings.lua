@@ -54,8 +54,6 @@ local checkers = {
     end,
 }
 
----@param definition SettingDefinition
----@param entry string|nil
 local function keyFor(definition, entry)
     return KEY_PREFIX .. definition.key .. (entry and "_" .. entry or "")
 end
@@ -69,8 +67,6 @@ local function saveRecord(key, record)
     PersistentDB:SetStructuredData(key, record)
 end
 
----@param definition SettingDefinition
----@param entry string|nil
 ---@return any value the default when the saved value is missing or invalid
 local function loadValue(definition, entry, default)
     local record = Safe.Call(readRecord, keyFor(definition, entry))

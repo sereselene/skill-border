@@ -1,10 +1,10 @@
 --[[
-Draws each skill's card, border and virtual level icon in the Skills tab's card layer, under the game's icons and numbers.
-Cards then still borders go on one canvas, redrawn only on a change, card effects on one in front, animated borders on one in front of that,
-and each level icon is a sprite in front of all three.
+Draws each skill's card and border in the Skills tab's card layer, under the game's icons and numbers, and places its level icon in front.
+Cards then still borders go on one canvas, redrawn only on a change, card effects on one in front, animated borders on one in front of that.
 ]]
 
 local BorderAnimation = require("src/ui/border_animation")
+local LevelIconSprites = require("src/ui/level_icon_sprites")
 local Paint = require("src/core/paint")
 local Safe = require("src/core/safe")
 local SkillXp = require("src/core/skill_xp")
@@ -14,32 +14,16 @@ local TileDrawing = require("src/ui/tile_drawing")
 
 local BorderLayer = {}
 
-local PART_IDS = { categoryID = "auto" }
 local CHECK_TICKS = 25
-local ICON_WIDTH = 14
-local ICON_HEIGHT = 13
-local ICON_LEFT = 42
-local ICON_TOP = 2
 local MAIN = 1
 local CARD_EFFECTS = 2
 local ANIMATION = 3
 local CANVAS_COUNT = 3
-
----@class LayerPart
----@field component any
----@field staticId integer
----@field categoryId integer
----@field dynamicId integer
+local GRID_FIELDS = { "x", "y", "width", "height", "scrollX", "scrollY" }
 
 ---@class BorderLayerState
 ---@field canvases LayerPart[] main, card effects and animation, back to front, none until the Skills tab is loaded
----@field iconByTileId table<integer, LayerPart> each level icon's sprite
----@field gridX integer|nil the tile grid's place, size and scroll at the last draw
----@field gridY integer|nil
----@field gridWidth integer|nil
----@field gridHeight integer|nil
----@field gridScrollX number|nil
----@field gridScrollY number|nil
+---@field grid table<string, number> the tile grid's GRID_FIELDS at the last check
 ---@field changed boolean since the last draw
 ---@field boostedBySkillId table<integer, boolean> at the last check
 ---@field ticks integer Logic ticks since the last check
@@ -48,140 +32,37 @@ local CANVAS_COUNT = 3
 local layer
 
 local function resetLayer()
-    layer = { changed = true, boostedBySkillId = {}, canvases = {}, iconByTileId = {}, ticks = 0 }
-end
-
-local function exists(part)
-    return part ~= nil and SkillsTab.Find(part.staticId, part.categoryId, part.dynamicId) ~= nil
-end
-
-local function destroy(part)
-    if exists(part) then
-        part.component:Destroy()
-    end
-end
-
----@return LayerPart
-local function newPart(componentType)
-    local cardLayer = SkillsTab.Find(SkillsTab.CARD_LAYER)
-    local component = prettyui.NewComponent(componentType, cardLayer, PART_IDS)
-    component.clickthrough = true
-    component:MoveToFront()
-    return {
-        component = component,
-        staticId = component.staticID,
-        categoryId = component.categoryID,
-        dynamicId = component.dynamicID,
-    }
-end
-
----@param parts table<any, LayerPart>
-local function forget(parts)
-    for key in pairs(parts) do
-        parts[key] = nil
-    end
-end
-
-local function forgetParts()
-    forget(layer.canvases)
-    forget(layer.iconByTileId)
-end
-
----@param parts table<any, LayerPart>
-local function destroyAll(parts)
-    for _, part in pairs(parts) do
-        destroy(part)
-    end
+    layer = { changed = true, boostedBySkillId = {}, canvases = {}, grid = {}, ticks = 0 }
+    LevelIconSprites.ForgetAll()
 end
 
 local function destroyParts()
-    destroyAll(layer.canvases)
-    destroyAll(layer.iconByTileId)
-    forgetParts()
+    SkillsTab.DestroyAll(layer.canvases)
+    LevelIconSprites.DestroyAll()
 end
 
 local function canvasesExist()
     for index = 1, CANVAS_COUNT do
-        if not exists(layer.canvases[index]) then
+        if not SkillsTab.Exists(layer.canvases[index]) then
             return false
         end
     end
     return true
 end
 
-local function createCanvases()
-    destroyParts()
-    for index = 1, CANVAS_COUNT do
-        layer.canvases[index] = newPart(ui.Canvas)
-    end
-    layer.changed = true
-end
-
 local function gridChanged(grid)
-    local x, y, width, height = grid.x, grid.y, grid.width, grid.height
-    local scrollX, scrollY = grid.scrollX, grid.scrollY
-    if
-        x == layer.gridX
-        and y == layer.gridY
-        and width == layer.gridWidth
-        and height == layer.gridHeight
-        and scrollX == layer.gridScrollX
-        and scrollY == layer.gridScrollY
-    then
-        return false
+    local changed = false
+    for _, field in ipairs(GRID_FIELDS) do
+        local value = grid[field]
+        changed = changed or value ~= layer.grid[field]
+        layer.grid[field] = value
     end
-    layer.gridX, layer.gridY, layer.gridWidth, layer.gridHeight = x, y, width, height
-    layer.gridScrollX, layer.gridScrollY = scrollX, scrollY
-    return true
+    return changed
 end
 
-local function place(component, grid)
-    component:SetPos(grid.x, grid.y)
-    component:SetSize(grid.width, grid.height)
-end
-
----@return integer left
----@return integer top
-local function placeOf(part, origin)
-    local position = part.xyGlobal
-    return position.x - origin.x, position.y - origin.y
-end
-
----@return integer left from the card's left, right of the top level number and inside the card
----@return integer top from the card's top
-local function iconPlace(card, tileId)
-    local left, top = ICON_LEFT, ICON_TOP
-    local number = SkillsTab.FindTilePart(SkillsTab.TOP_LEVEL, tileId)
-    if number then
-        left, top = placeOf(number, card.xyGlobal)
-        left = left + number.width
-    end
-    return math.min(left, card.width - ICON_WIDTH), top
-end
-
----@param spriteId integer|nil nil to remove the tile's icon
-local function placeIcon(grid, tileId, card, spriteId)
-    local icon = layer.iconByTileId[tileId]
-    if spriteId == nil or card == nil then
-        destroy(icon)
-        layer.iconByTileId[tileId] = nil
-        return
-    end
-    if icon == nil then
-        icon = newPart(ui.Sprite)
-        icon.component:SetSize(ICON_WIDTH, ICON_HEIGHT)
-        layer.iconByTileId[tileId] = icon
-    end
-    local cardLeft, cardTop = placeOf(card, grid.xyGlobal)
-    local left, top = iconPlace(card, tileId)
-    icon.component.sprite = spriteId
-    icon.component:SetPos(grid.x + cardLeft + left, grid.y + cardTop + top)
-end
-
----@param paint Paint
 ---@param cards AnimatedTile[] added to when the card animates
 local function drawCard(canvas, origin, card, paint, cards)
-    local left, top = placeOf(card, origin)
+    local left, top = SkillsTab.PlaceOf(card, origin)
     if paint.card then
         TileDrawing.DrawCard(canvas, left, top, card, paint.card)
     end
@@ -197,7 +78,7 @@ end
 ---@return AnimatedTile|nil tile where the skill's border goes, nil for none
 local function drawSkill(canvas, grid, tileId, paint, cards)
     local card = paint and SkillsTab.FindTilePart(SkillsTab.CARD_LAYER, tileId)
-    placeIcon(grid, tileId, card, paint and paint.icon)
+    LevelIconSprites.Place(grid, tileId, card, paint and paint.icon)
     local tile = paint and SkillsTab.FindTilePart(SkillsTab.TILE_GRID, tileId)
     if not (paint and tile) then
         return nil
@@ -206,14 +87,15 @@ local function drawSkill(canvas, grid, tileId, paint, cards)
     if card then
         drawCard(canvas, origin, card, paint, cards)
     end
-    local left, top = placeOf(tile, origin)
+    local left, top = SkillsTab.PlaceOf(tile, origin)
     return { left = left, top = top, width = tile.width, height = tile.height, paint = paint }
 end
 
 local function draw(grid, milestoneBySkillId, settings)
     local canvases = layer.canvases
     for _, part in ipairs(canvases) do
-        place(part.component, grid)
+        part.component:SetPos(grid.x, grid.y)
+        part.component:SetSize(grid.width, grid.height)
     end
     local canvas = canvases[MAIN].component
     canvas:Clear()
@@ -241,16 +123,6 @@ local function draw(grid, milestoneBySkillId, settings)
     )
 end
 
-local function checkBoosts()
-    for skillId in pairs(Skills.BY_SKILL_ID) do
-        local boosted = SkillXp.BoostedOrDrained(skillId)
-        if boosted ~= (layer.boostedBySkillId[skillId] == true) then
-            layer.boostedBySkillId[skillId] = boosted
-            layer.changed = true
-        end
-    end
-end
-
 local function check()
     layer.ticks = layer.ticks + 1
     if layer.ticks < CHECK_TICKS then
@@ -260,23 +132,32 @@ local function check()
     for _, canvas in ipairs(layer.canvases) do
         canvas.component:MoveToFront()
     end
-    for _, icon in pairs(layer.iconByTileId) do
-        icon.component:MoveToFront()
+    LevelIconSprites.MoveToFront()
+    for skillId in pairs(Skills.BY_SKILL_ID) do
+        local boosted = SkillXp.BoostedOrDrained(skillId)
+        if boosted ~= (layer.boostedBySkillId[skillId] == true) then
+            layer.boostedBySkillId[skillId] = boosted
+            layer.changed = true
+        end
     end
-    checkBoosts()
 end
 
 local function update(milestoneBySkillId, settings)
     local grid = SkillsTab.FindGrid()
     if grid == nil then
-        forgetParts()
+        SkillsTab.Forget(layer.canvases)
+        LevelIconSprites.ForgetAll()
         return
     end
     if not grid.visibleGlobal then
         return
     end
     if not canvasesExist() then
-        createCanvases()
+        destroyParts()
+        for index = 1, CANVAS_COUNT do
+            layer.canvases[index] = SkillsTab.NewPart(ui.Canvas)
+        end
+        layer.changed = true
     end
     check()
     if gridChanged(grid) or layer.changed then

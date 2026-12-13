@@ -64,7 +64,6 @@ local function isSelection(eventType)
     return eventType ~= ui.SelectionChangeEvent.DESELECTED
 end
 
----@param condition SettingCondition|nil
 ---@return boolean holds false for no condition
 local function holds(settings, condition)
     return condition ~= nil and settings[condition.setting] == condition.value
@@ -86,7 +85,6 @@ local function refreshEnabled(settings)
     end
 end
 
----@param enabledWhen SettingCondition[]|nil
 ---@param ... any controls
 local function trackEnabled(enabledWhen, ...)
     if enabledWhen == nil then
@@ -120,8 +118,6 @@ end
 
 ---@param host any the page or a section
 ---@param width integer the dropdown's
----@return any dropdown
----@return any picker
 local function addColourControl(host, settings, setting, entry, width)
     local colours = settings[setting]
     local dropdown, picker
@@ -163,48 +159,35 @@ local function addColourControl(host, settings, setting, entry, width)
     return dropdown, picker
 end
 
----@param host any the page or a section
----@param entry string|nil nil for a setting with one value
----@param descriptions table<any, string>|nil by value
-local function addChoiceControl(host, settings, setting, choices, entry, width, descriptions)
-    local entries, valueById = Choices.Sorted(choices)
-    local description
-    host:AddComboBox({
-        inline = true,
-        width = width,
-        entries = entries,
-        selectedID = Choices.IdFor(valueById, valueOf(settings, setting, entry)),
-        onChange = guarded(function(_, id, _, eventType)
-            if isSelection(eventType) then
-                change(settings, setting, valueById[id], entry)
-            end
-            if descriptions and description then
-                description.content = descriptions[valueOf(settings, setting, entry)]
-            end
-        end),
-    })
-    if descriptions then
-        description = host:AddText({
-            text = descriptions[valueOf(settings, setting, entry)],
-            font = DESCRIPTION_FONT,
-            colour = DESCRIPTION_COLOUR,
-        })
-    end
+local function addLabel(host, row)
+    host:AddText({ text = row.label, width = LABEL_WIDTH })
 end
 
----@param row TextRow
+---@param row ChoiceRow
+---@return string|nil description the chosen choice's
+---@return boolean described whether any choice has one
+local function describe(row, settings)
+    local chosen, described = nil, false
+    for _, choice in ipairs(row.choices) do
+        described = described or choice.description ~= nil
+        if choice.value == settings[row.setting] then
+            chosen = choice.description
+        end
+    end
+    return chosen, described
+end
+
 local function addTextRow(host, _settings, row)
     host:AddText(row.label)
 end
 
----@param row ColourRow
 local function addColourRow(host, settings, row)
     local entry = row.entry
     local colourWidth = COLOUR_WIDTH
     if #row.colourSettings > MOST_COLOURS_AT_FULL_WIDTH then
         colourWidth = NARROW_COLOUR_WIDTH
     end
-    host:AddText({ text = row.label, width = LABEL_WIDTH })
+    addLabel(host, row)
     for _, setting in ipairs(row.colourSettings) do
         trackEnabled(
             row.enabledWhen[setting],
@@ -213,15 +196,33 @@ local function addColourRow(host, settings, row)
     end
 end
 
----@param row ChoiceRow
 local function addChoiceRow(host, settings, row)
-    host:AddText({ text = row.label, width = LABEL_WIDTH })
-    addChoiceControl(host, settings, row.setting, row.choices, nil, CHOICE_WIDTH, row.descriptions)
+    addLabel(host, row)
+    local entries, valueById = Choices.Sorted(row.choices)
+    local description
+    host:AddComboBox({
+        inline = true,
+        width = CHOICE_WIDTH,
+        entries = entries,
+        selectedID = Choices.IdFor(valueById, settings[row.setting]),
+        onChange = guarded(function(_, id, _, eventType)
+            if isSelection(eventType) then
+                change(settings, row.setting, valueById[id])
+            end
+            if description then
+                description.content = describe(row, settings)
+            end
+        end),
+    })
+    local text, described = describe(row, settings)
+    if described then
+        description =
+            host:AddText({ text = text, font = DESCRIPTION_FONT, colour = DESCRIPTION_COLOUR })
+    end
 end
 
----@param row ChoiceRow
 local function addRadioRow(host, settings, row)
-    host:AddText({ text = row.label, width = LABEL_WIDTH })
+    addLabel(host, row)
     local choices = {}
     for index, choice in ipairs(row.choices) do
         choices[index] = { text = choice.label, value = choice.value }
@@ -235,7 +236,6 @@ local function addRadioRow(host, settings, row)
     })
 end
 
----@param row SwitchRow
 local function addSwitchRow(host, settings, row)
     local choices = {}
     for index, switch in ipairs(row.switches) do

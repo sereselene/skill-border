@@ -37,15 +37,6 @@ local function addStrip(canvas, x, y, width, height, colours)
     end
 end
 
----@param thickness integer inward from the outer edge
-local function addFrame(canvas, x, y, width, height, thickness, colours)
-    addStrip(canvas, x, y, width, thickness, colours)
-    addStrip(canvas, x, y + height - thickness, width, thickness, colours)
-    local sideTop, sideHeight = y + thickness, height - thickness * 2
-    canvas:AddRectangle(x, sideTop, thickness, sideHeight, colours[1])
-    canvas:AddRectangle(x + width - thickness, sideTop, thickness, sideHeight, colours[#colours])
-end
-
 ---@param offset integer pixels from the tile's edge to the frame's outer edge
 ---@return integer|nil lap pixels clockwise round the frame, the top and bottom taking the corners, nil with no room for it
 ---@return integer width
@@ -58,11 +49,18 @@ local function frameOf(tile, offset, thickness)
     return (width + height - thickness * 2) * 2, width, height
 end
 
+---@param thickness integer inward from the outer edge
 local function addTileFrame(canvas, left, top, tile, offset, thickness, colours)
     local lap, width, height = frameOf(tile, offset, thickness)
-    if lap then
-        addFrame(canvas, left + offset, top + offset, width, height, thickness, colours)
+    if lap == nil then
+        return
     end
+    local x, y = left + offset, top + offset
+    addStrip(canvas, x, y, width, thickness, colours)
+    addStrip(canvas, x, y + height - thickness, width, thickness, colours)
+    local sideTop, sideHeight = y + thickness, height - thickness * 2
+    canvas:AddRectangle(x, sideTop, thickness, sideHeight, colours[1])
+    canvas:AddRectangle(x + width - thickness, sideTop, thickness, sideHeight, colours[#colours])
 end
 
 ---@param edge integer pixels from the tile's edge to the line just outside the glow

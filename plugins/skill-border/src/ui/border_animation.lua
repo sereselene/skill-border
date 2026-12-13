@@ -15,13 +15,6 @@ local PULSE = "pulse"
 local FLOW = "flow"
 local CHARGE = "charge"
 local BREATHE = "breathe"
-local PULSE_TICKS = 100
-local PULSE_LOWEST_OPACITY = 0.4
-local FLOW_TICKS = 150
-local FLOW_SEGMENTS = 12
-local BREATHE_TICKS = 120
-local BREATHE_FEWEST_LINES = 1
-local BREATHE_MOST_LINES = 6
 local FULLY_OPAQUE = 1
 
 ---@class AnimatedTile
@@ -55,10 +48,10 @@ local function opacity()
     if animation.kind ~= PULSE then
         return FULLY_OPAQUE
     end
-    return PULSE_LOWEST_OPACITY + (1 - PULSE_LOWEST_OPACITY) * wave(PULSE_TICKS)
+    local lowest = Styles.PULSE.lowestOpacity
+    return lowest + (1 - lowest) * wave(Styles.PULSE.ticks)
 end
 
----@param colours integer[]
 ---@return integer[] loop a copy ending on the first colour
 local function closedLoop(colours)
     local loop = table.move(colours, 1, #colours, 1, {})
@@ -80,9 +73,10 @@ end
 
 local function fillFlowColours(tile)
     local colours, loop = tile.paint.colours, assert(tile.loop)
-    local phase = animation.tick % FLOW_TICKS / FLOW_TICKS
-    for edge = 0, FLOW_SEGMENTS do
-        colours[edge + 1] = loopColour(loop, edge / FLOW_SEGMENTS - phase)
+    local ticks, segments = Styles.FLOW.ticks, Styles.FLOW.segments
+    local phase = animation.tick % ticks / ticks
+    for edge = 0, segments do
+        colours[edge + 1] = loopColour(loop, edge / segments - phase)
     end
 end
 
@@ -97,8 +91,9 @@ local function fillCycleColour(tile, ticks)
 end
 
 local function fillBreathingGlow(tile)
-    local lines = BREATHE_MOST_LINES
-        - (BREATHE_MOST_LINES - BREATHE_FEWEST_LINES) * wave(BREATHE_TICKS)
+    local breathe = Styles.BREATHE
+    local lines = breathe.mostLines
+        - (breathe.mostLines - breathe.fewestLines) * wave(breathe.ticks)
     assert(tile.paint.glow).strength = math.floor(lines + 0.5)
 end
 

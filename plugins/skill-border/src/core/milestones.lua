@@ -10,11 +10,11 @@ local function curveFor(category)
     return category == "elite" and "elite" or "standard"
 end
 
----@param skill Skill
+---@param category CategoryId
 ---@param experience integer
 ---@return MilestoneId|nil milestone nil below the skill's first milestone
-function Milestones.Reached(skill, experience)
-    local curve = curveFor(skill.category)
+function Milestones.Reached(category, experience)
+    local curve = curveFor(category)
     local reached = nil
     for _, row in ipairs(XpTable.MILESTONES) do
         local threshold = row[curve]
