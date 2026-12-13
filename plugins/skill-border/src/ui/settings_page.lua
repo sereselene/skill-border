@@ -1,0 +1,330 @@
+--[[
+The settings page beside Skill Border in the Plugin Hub: tabs of switches, choices and colours, each section built on its own.
+]]
+
+local BorderLayer = require("src/ui/border_layer")
+local Choices = require("src/core/choices")
+local ClientIds = require("src/core/client_ids")
+local Colour = require("src/core/colour")
+local Safe = require("src/core/safe")
+local SavedSettings = require("src/core/saved_settings")
+local SettingsOptions = require("src/data/settings_options")
+
+local SettingsPage = {}
+
+local LABEL_WIDTH = 100
+local COLOUR_WIDTH = 110
+local MOST_COLOURS_AT_FULL_WIDTH = 2
+local NARROW_COLOUR_WIDTH = 90
+local CHOICE_WIDTH = 180
+local DESCRIPTION_COLOUR = Colour.Opaque(0xb8ae9c)
+
+---@type integer|nil the first of 12, 11 and 13 point the client has, nil for PrettyUI's own font
+local DESCRIPTION_FONT = ClientIds.Find("Font", "MUSEO_SANS_12PT_REGULAR")
+    or ClientIds.Find("Font", "MUSEO_SANS_11PT_REGULAR")
+    or ClientIds.Find("Font", "MUSEO_SANS_13PT_REGULAR")
+
+local COLOUR_ENTRIES, COLOUR_BY_ID = Choices.Sorted(SettingsOptions.COLOUR_CHOICES)
+local CUSTOM_ID = assert(Choices.IdFor(COLOUR_BY_ID, SettingsOptions.CUSTOM_COLOUR))
+
+---@type any|nil a SimpleView
+local view = nil
+
+local shownTab = 1
+
+---@class ConditionalControl
+---@field control any a dropdown or colour picker
+---@field enabledWhen SettingCondition[] enabled while any holds
+
+---@type ConditionalControl[]
+local conditionalControls = {}
+
+---@type any|nil kept to build the page again
+local openComponent = nil
+---@type Settings|nil
+local openSettings = nil
+local rebuildDue = false
+
+local REBUILDING_SETTINGS = {}
+for _, tab in ipairs(SettingsOptions.TABS) do
+    for _, section in ipairs(tab.sections) do
+        if section.shownWhen ~= nil then
+            REBUILDING_SETTINGS[section.shownWhen.setting] = true
+        end
+    end
+end
+
+local function guarded(handler)
+    return function(...)
+        Safe.Call(handler, ...)
+    end
+end
+
+local function isSelection(eventType)
+    return eventType ~= ui.SelectionChangeEvent.DESELECTED
+end
+
+---@return boolean holds false for no condition
+local function holds(settings, condition)
+    return condition ~= nil and settings[condition.setting] == condition.value
+end
+
+local function anyHolds(settings, conditions)
+    for _, condition in ipairs(conditions) do
+        if holds(settings, condition) then
+            return true
+        end
+    end
+    return false
+end
+
+local function refreshEnabled(settings)
+    for _, conditional in ipairs(conditionalControls) do
+        local control = conditional.control
+        Safe.Call(control.SetDisabled, control, not anyHolds(settings, conditional.enabledWhen))
+    end
+end
+
+---@param ... any controls
+local function trackEnabled(enabledWhen, ...)
+    if enabledWhen == nil then
+        return
+    end
+    for _, control in ipairs({ ... }) do
+        table.insert(conditionalControls, { control = control, enabledWhen = enabledWhen })
+    end
+end
+
+local function change(settings, name, value, entry)
+    if SavedSettings.Set(settings, name, value, entry) then
+        BorderLayer.MarkChanged()
+        refreshEnabled(settings)
+        rebuildDue = rebuildDue or REBUILDING_SETTINGS[name] == true
+    end
+end
+
+local function valueOf(settings, name, entry)
+    local value = settings[name]
+    if entry ~= nil then
+        return value[entry]
+    end
+    return value
+end
+
+---@return integer id the named colour's entry, or Custom's
+local function colourIdFor(rgb)
+    return Choices.IdFor(COLOUR_BY_ID, rgb) or CUSTOM_ID
+end
+
+---@param host any the page or a section
+---@param width integer the dropdown's
+local function addColourControl(host, settings, setting, entry, width)
+    local colours = settings[setting]
+    local dropdown, picker
+    local selecting = false
+
+    local function showSavedEntry()
+        selecting = true
+        Safe.Call(dropdown.Select, dropdown, colourIdFor(colours[entry]))
+        selecting = false
+    end
+
+    dropdown = host:AddComboBox({
+        inline = true,
+        width = width,
+        entries = COLOUR_ENTRIES,
+        selectedID = colourIdFor(colours[entry]),
+        onChange = guarded(function(_, id, _, eventType)
+            if selecting or not isSelection(eventType) then
+                return
+            end
+            local rgb = COLOUR_BY_ID[id]
+            if rgb == SettingsOptions.CUSTOM_COLOUR then
+                showSavedEntry()
+                picker:Open()
+                return
+            end
+            change(settings, setting, rgb, entry)
+            picker:SetValue(Colour.Opaque(rgb), false)
+        end),
+    })
+    picker = host:AddColourPicker({
+        inline = true,
+        value = Colour.Opaque(colours[entry]),
+        onChange = guarded(function(_, colour)
+            change(settings, setting, Colour.FromPacked(colour), entry)
+            showSavedEntry()
+        end),
+    })
+    return dropdown, picker
+end
+
+local function addLabel(host, row)
+    host:AddText({ text = row.label, width = LABEL_WIDTH })
+end
+
+---@param row ChoiceRow
+---@return string|nil description the chosen choice's
+---@return boolean described whether any choice has one
+local function describe(row, settings)
+    local chosen, described = nil, false
+    for _, choice in ipairs(row.choices) do
+        described = described or choice.description ~= nil
+        if choice.value == settings[row.setting] then
+            chosen = choice.description
+        end
+    end
+    return chosen, described
+end
+
+local function addTextRow(host, _settings, row)
+    host:AddText(row.label)
+end
+
+local function addColourRow(host, settings, row)
+    local entry = row.entry
+    local colourWidth = COLOUR_WIDTH
+    if #row.colourSettings > MOST_COLOURS_AT_FULL_WIDTH then
+        colourWidth = NARROW_COLOUR_WIDTH
+    end
+    addLabel(host, row)
+    for _, setting in ipairs(row.colourSettings) do
+        trackEnabled(
+            row.enabledWhen[setting],
+            addColourControl(host, settings, setting, entry, colourWidth)
+        )
+    end
+end
+
+local function addChoiceRow(host, settings, row)
+    addLabel(host, row)
+    local entries, valueById = Choices.Sorted(row.choices)
+    local description
+    host:AddComboBox({
+        inline = true,
+        width = CHOICE_WIDTH,
+        entries = entries,
+        selectedID = Choices.IdFor(valueById, settings[row.setting]),
+        onChange = guarded(function(_, id, _, eventType)
+            if isSelection(eventType) then
+                change(settings, row.setting, valueById[id])
+            end
+            if description then
+                description.content = describe(row, settings)
+            end
+        end),
+    })
+    local text, described = describe(row, settings)
+    if described then
+        description =
+            host:AddText({ text = text, font = DESCRIPTION_FONT, colour = DESCRIPTION_COLOUR })
+    end
+end
+
+local function addRadioRow(host, settings, row)
+    addLabel(host, row)
+    local choices = {}
+    for index, choice in ipairs(row.choices) do
+        choices[index] = { text = choice.label, value = choice.value }
+    end
+    host:AddRadioButton(choices, {
+        inline = true,
+        selectedValue = valueOf(settings, row.setting),
+        onChange = guarded(function(_, value)
+            change(settings, row.setting, value)
+        end),
+    })
+end
+
+local function addSwitchRow(host, settings, row)
+    local choices = {}
+    for index, switch in ipairs(row.switches) do
+        choices[index] = {
+            text = switch.label,
+            value = index,
+            selected = valueOf(settings, row.setting, switch.entry),
+        }
+    end
+    host:AddCheckboxButton(choices, {
+        inline = true,
+        onChange = guarded(function(_, _, index, selected)
+            change(settings, row.setting, selected, row.switches[index].entry)
+        end),
+    })
+end
+
+---@type table<string, fun(host: any, settings: Settings, row: SettingsRow)>
+local ROW_BUILDERS = {
+    text = addTextRow,
+    colour = addColourRow,
+    choice = addChoiceRow,
+    radio = addRadioRow,
+    switches = addSwitchRow,
+}
+
+local function addSection(page, settings, section)
+    if section.shownWhen ~= nil and not holds(settings, section.shownWhen) then
+        return
+    end
+    if section.heading ~= nil then
+        page:AddTitle(section.heading)
+    end
+    for _, row in ipairs(section.rows) do
+        ROW_BUILDERS[row.kind](page, settings, row)
+    end
+end
+
+local function build(component, settings)
+    view = prettyui.SimpleView.new(component, {
+        categoryID = "auto",
+        width = component.width,
+        height = component.height,
+        scrollable = false,
+    })
+    local entries = {}
+    for index, tab in ipairs(SettingsOptions.TABS) do
+        entries[index] = { text = tab.label }
+    end
+    local tabs = view:AddTabs(entries, {
+        height = component.height,
+        scrollable = true,
+        activeIndex = shownTab,
+        onChange = guarded(function(_, index)
+            shownTab = index
+        end),
+    })
+    for index, tab in ipairs(SettingsOptions.TABS) do
+        local page = tabs:GetPage(index)
+        for _, section in ipairs(tab.sections) do
+            Safe.CallNamed(tab.label, addSection, page, settings, section)
+        end
+    end
+    refreshEnabled(settings)
+end
+
+---@param component any the settings layer from SettingsLayerReady
+---@param settings Settings changed in place
+function SettingsPage.Open(component, settings)
+    SettingsPage.Close()
+    openComponent, openSettings = component, settings
+    Safe.Call(build, component, settings)
+end
+
+---Rebuilds the page when due, from Logic so no control is destroyed inside its own onChange.
+function SettingsPage.Update()
+    if rebuildDue then
+        SettingsPage.Open(openComponent, assert(openSettings))
+    end
+end
+
+function SettingsPage.Close()
+    if view ~= nil then
+        Safe.Call(view.Destroy, view)
+    end
+    view = nil
+    conditionalControls = {}
+    openComponent, openSettings = nil, nil
+    rebuildDue = false
+end
+
+return SettingsPage
