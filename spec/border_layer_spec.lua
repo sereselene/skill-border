@@ -812,14 +812,14 @@ describe("border layer", function()
         assert.are.equal(4, #tab.moves)
     end)
 
-    ---@return table[] icons each sprite still there, as { x, y, width, height, sprite id }, sorted by place
+    ---@return table[] icons each sprite still there, as { x, y, width, height, what was set as its sprite }, sorted by place
     local function icons()
         local shown = {}
         for _, sprite in ipairs(tab.sprites) do
             if not sprite.destroyed then
                 local x, y = table.unpack(sprite.position)
                 local width, height = table.unpack(sprite.size)
-                table.insert(shown, { x, y, width, height, sprite.spriteID })
+                table.insert(shown, { x, y, width, height, sprite.sprite })
             end
         end
         return byPlace(shown)

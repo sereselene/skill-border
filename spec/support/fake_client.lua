@@ -112,7 +112,7 @@ end
 
 ---@class FakeSprite
 ---@field number integer its place in the order sprites were made, from 1
----@field spriteID integer|nil
+---@field sprite integer the sprite id set
 ---@field clickthrough boolean|nil
 ---@field position integer[]|nil in the card layer
 ---@field size integer[]|nil

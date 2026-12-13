@@ -151,7 +151,7 @@ local function placeIcon(grid, tileId, card, spriteId)
     end
     local cardLeft, cardTop = placeOf(card, grid.xyGlobal)
     local left, top = iconPlace(card, tileId)
-    icon.component.spriteID = spriteId
+    icon.component.sprite = spriteId
     icon.component:SetPos(grid.x + cardLeft + left, grid.y + cardTop + top)
 end
 
