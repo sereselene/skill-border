@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: sereselene/ci/.github/workflows/pr-title.yml@46e71fe0f35603dd72a1f96028db5bc8200c774a
+    uses: sereselene/ci/.github/workflows/pr-title.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
 
   pull-request-details:
     name: Pull request details
@@ -104,3 +104,11 @@ jobs:
               return;
             }
             core.info("Every section is filled in and every checklist item is ticked.");
+
+  release-plan:
+    name: Release plan
+    permissions:
+      contents: write
+    uses: sereselene/ci/.github/workflows/release-on-merge.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
+    with:
+      version-file: plugins/skill-border/plugin.json

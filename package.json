@@ -9,11 +9,12 @@
     "prepare": "lefthook install",
     "lua-config": "sync-lua-config",
     "format": "stylua --config-path stylua.toml .",
-    "format:check": "stylua --config-path stylua.toml --check ."
+    "format:check": "stylua --config-path stylua.toml --check .",
+    "bundle": "bundle-plugin plugins/skill-border"
   },
   "devDependencies": {
     "@johnnymorganz/stylua-bin": "2.5.2",
-    "@sereselene/ci": "github:sereselene/ci#46e71fe0f35603dd72a1f96028db5bc8200c774a",
+    "@sereselene/ci": "github:sereselene/ci#efc2317516619be4411a8781db2fe80b4fb7e17b",
     "lefthook": "2.3.1"
   }
 }
