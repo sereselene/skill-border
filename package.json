@@ -5,16 +5,24 @@
   "engines": {
     "node": ">=22.12.0"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "22.12.0",
+      "onFail": "ignore"
+    }
+  },
   "scripts": {
-    "prepare": "lefthook install",
+    "prepare": "lefthook install && sync-lua-config",
     "lua-config": "sync-lua-config",
-    "format": "stylua --config-path stylua.toml .",
-    "format:check": "stylua --config-path stylua.toml --check .",
+    "format": "stylua .",
+    "format:check": "stylua --check .",
+    "lint": "luacheck --config node_modules/@sereselene/ci/lua/luacheck.lua .",
     "bundle": "bundle-plugin plugins/skill-border"
   },
   "devDependencies": {
     "@johnnymorganz/stylua-bin": "2.5.2",
-    "@sereselene/ci": "github:sereselene/ci#efc2317516619be4411a8781db2fe80b4fb7e17b",
+    "@sereselene/ci": "github:sereselene/ci#d3911f039ff68932a23c73c126c5588d4af34531",
     "lefthook": "2.3.1"
   }
 }

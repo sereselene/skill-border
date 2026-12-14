@@ -22,15 +22,12 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: sereselene/ci/.github/workflows/lua-checks.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
-    with:
-      stylua-paths: .
-      luacheck-paths: .
+    uses: sereselene/ci/.github/workflows/lua-checks.yml@d3911f039ff68932a23c73c126c5588d4af34531
 
   lua-config:
     name: Lua configs are up to date
     permissions:
       contents: read
-    uses: sereselene/ci/.github/workflows/generated-check.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
+    uses: sereselene/ci/.github/workflows/generated-check.yml@d3911f039ff68932a23c73c126c5588d4af34531
     with:
       command: npm run lua-config -- --check

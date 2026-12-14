@@ -13,6 +13,6 @@
 ## Checklist
 
 - [ ] `npm run format:check` passes
-- [ ] `luacheck .` passes
+- [ ] `npm run lint` passes
 - [ ] If behaviour changed, `README.md` is updated
 - [ ] The pull request title follows `type(scope): description`
