@@ -17,10 +17,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: sereselene/ci/.github/workflows/lua-checks.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
-    with:
-      stylua-paths: .
-      luacheck-paths: .
+    uses: sereselene/ci/.github/workflows/lua-checks.yml@d3911f039ff68932a23c73c126c5588d4af34531
 
   release-on-merge:
     name: Release on merge
@@ -28,7 +25,7 @@ jobs:
       - lua
     permissions:
       contents: write
-    uses: sereselene/ci/.github/workflows/release-on-merge.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
+    uses: sereselene/ci/.github/workflows/release-on-merge.yml@d3911f039ff68932a23c73c126c5588d4af34531
     with:
       version-file: plugins/skill-border/plugin.json
 
@@ -39,7 +36,7 @@ jobs:
     if: needs.release-on-merge.outputs.tagged == 'true'
     permissions:
       contents: write
-    uses: sereselene/ci/.github/workflows/release.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
+    uses: sereselene/ci/.github/workflows/release.yml@d3911f039ff68932a23c73c126c5588d4af34531
     with:
       tag: ${{ needs.release-on-merge.outputs.tag }}
       draft: false

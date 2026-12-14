@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: sereselene/ci/.github/workflows/pr-title.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
+    uses: sereselene/ci/.github/workflows/pr-title.yml@d3911f039ff68932a23c73c126c5588d4af34531
 
   pull-request-details:
     name: Pull request details
@@ -43,7 +43,7 @@ jobs:
             const writtenSections = ["What this changes", "Why", "How it was tested"];
             const checklistItems = [
               { key: "npm run format:check", label: "npm run format:check passes" },
-              { key: "luacheck .", label: "luacheck . passes" },
+              { key: "npm run lint", label: "npm run lint passes" },
               { key: "README.md", label: "README.md is updated if behaviour changed" },
               { key: "type(scope)", label: "the title follows the required format" },
             ];
@@ -109,6 +109,6 @@ jobs:
     name: Release plan
     permissions:
       contents: write
-    uses: sereselene/ci/.github/workflows/release-on-merge.yml@efc2317516619be4411a8781db2fe80b4fb7e17b
+    uses: sereselene/ci/.github/workflows/release-on-merge.yml@d3911f039ff68932a23c73c126c5588d4af34531
     with:
       version-file: plugins/skill-border/plugin.json
