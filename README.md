@@ -1,6 +1,6 @@
 # Skill Border
 
-Brings back the Skills tab borders RS3 removed, with lots more to customise.
+Adds borders to your Skills tab for every milestone, with lots to customise.
 
 ## Features
 
@@ -19,8 +19,7 @@ Brings back the Skills tab borders RS3 removed, with lots more to customise.
 ## Good to know
 
 - A boosted or drained skill shows the game's own card. Its border stays.
-- Every setting and its default is listed in [docs/settings.md](docs/settings.md).
 
 ## Licence
 
-[PolyForm Strict 1.0.0](LICENSE). Developer notes are in [docs/development.md](docs/development.md).
+[PolyForm Strict 1.0.0](LICENSE).

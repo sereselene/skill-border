@@ -6,7 +6,7 @@ Every change to Skill Border that players will notice is listed here. Versions f
 
 ### Added
 
-- The first release of Skill Border. It brings back the Skills tab borders RS3 removed, with much more to customise.
+- The first release of Skill Border. It adds borders to your Skills tab for every milestone, with lots to customise.
 - Borders tab
   - Borders at 99, 110, 120, 150 (Invention) and 200m XP, with Show borders at to pick which milestones get one.
   - Border size, with Thickness from 1 pixel to 3 pixels, and Inset from 0 pixels, on the edge, to 2 pixels in.
