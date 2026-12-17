@@ -23,6 +23,6 @@
   "devDependencies": {
     "@johnnymorganz/stylua-bin": "2.5.2",
     "@sereselene/ci": "github:sereselene/ci#d3911f039ff68932a23c73c126c5588d4af34531",
-    "lefthook": "2.3.1"
+    "lefthook": "2.3.2"
   }
 }
